@@ -25,11 +25,11 @@ const BARREL_HALF_SEP_M = 0.51; // ship.js çift namlu aralığıyla birebir
 const BARREL_TIP_LEN_M = 4.85; // ship.js namlu ucu mesafesiyle birebir
 const CIWS_SPREAD_DEG = 0.28; // hafif gerçekçi CIWS dağılımı
 
-// İki bağımsız servo motor dinamiği (Yaw: sağa/sola, Pitch: aşağı/yukarı)
-const YAW_SERVO_MAX_SPEED = 175.0; // °/s
-const YAW_SERVO_ACCEL = 540.0; // °/s²
-const PITCH_SERVO_MAX_SPEED = 120.0; // °/s
-const PITCH_SERVO_ACCEL = 380.0; // °/s²
+// İki bağımsız servo motor dinamiği (Yaw: sağa/sola, Pitch: aşağı/yukarı — ağır namlu hissi)
+const YAW_SERVO_MAX_SPEED = 135.0; // °/s
+const YAW_SERVO_ACCEL = 360.0; // °/s²
+const PITCH_SERVO_MAX_SPEED = 55.0; // °/s (dikey elevasyon daha ağır/oturaklı)
+const PITCH_SERVO_ACCEL = 145.0; // °/s²
 const FIRE_ALIGN_YAW_TOL_DEG = 3.6;
 const FIRE_ALIGN_PITCH_TOL_DEG = 3.0;
 
