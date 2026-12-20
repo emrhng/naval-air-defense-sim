@@ -131,6 +131,21 @@ if (roleArg === 'ugur' || roleArg === 'emirhan' || roleArg === 'all') {
       'Çalıştır: arduino-cli core update-index && arduino-cli core install arduino:avr'
     );
 
+    const libs = run('arduino-cli', ['lib', 'list']);
+    const hasServo = libs.ok && /\bServo\b/.test(libs.stdout);
+    if (!hasServo && autoFix) {
+      console.log('\n[FIX] Arduino Servo kütüphanesi kuruluyor...');
+      run('arduino-cli', ['lib', 'install', 'Servo'], { inherit: true });
+    }
+    const libsAfter = run('arduino-cli', ['lib', 'list']);
+    const servoReady = libsAfter.ok && /\bServo\b/.test(libsAfter.stdout);
+    record(
+      'Arduino Servo lib',
+      servoReady,
+      servoReady ? 'hazır' : 'kurulu değil (opsiyonel; #if __has_include(<Servo.h>) önerilir)',
+      'Çalıştır: arduino-cli lib install Servo'
+    );
+
     const boards = run('arduino-cli', ['board', 'list']);
     const unoLine = boards.stdout
       .split(/\r?\n/)

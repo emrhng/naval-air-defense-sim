@@ -39,7 +39,8 @@ function sendCommand(cmd) {
 
 const radarHud = createRadarHud(radarRoot, sendCommand);
 
-wsClient = createWsClient('ws://localhost:3001', {
+const wsHost = window.location.hostname || 'localhost';
+wsClient = createWsClient(`ws://${wsHost}:3001`, {
   onOpen() {
     serverConnected = true;
     mockFeed.stop();

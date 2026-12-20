@@ -61,7 +61,7 @@ export function createScene3D(containerElement) {
    - `state.events` içinde yeni `HIT` veya `KILL` olayı gelince o `(x, y, z)` noktasında genişleyen ateş topu + parçacık patlaması + kısa ışık parlaması oluştur (her event `id` yalnız 1 kez tetiklenir).
 
 5. **4 Kamera Modu + Fare Kontrolü (`setCamera(mode)`):**
-   - `orbit` (varsayılan): Three.js `OrbitControls` ile fareyle serbest döndürme/yakınlaştırma (gemi merkezli).
+   - `orbit` (varsayılan): Three.js `OrbitControls` (`import { OrbitControls } from 'three/addons/controls/OrbitControls.js';`) ile fareyle serbest döndürme/yakınlaştırma (gemi merkezli).
    - `deck`: Gemi güvertesinden tarete ve gökyüzüne bakan dramatik açı (gemiyle hafif sallanır).
    - `turret`: Taretin hemen arkasından nişangah bakışı (kilitli hedefi ve mermileri takip etmek süper görünür).
    - `chase`: Kilitli düşman uçağa doğru dinamik bakış açısı (kilit yoksa orbit'e döner).

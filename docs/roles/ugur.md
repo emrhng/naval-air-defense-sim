@@ -52,7 +52,7 @@ Bu kod hem sınavda gerçek Arduino Uno'ya yüklenecek hem de PC'de C++ birim te
   - `D11` (`PIN_LED_FIRE`): `sol.fire ? HIGH : LOW`
   - `D12` (`PIN_LED_LOCK`): `sol.targetId >= 0 ? HIGH : LOW`
   - `D13` (`PIN_LED_HB`): Her `Q` paketinde toggle (canlı çalışma göstergesi)
-  - `Servo.h` ile `D9` (Yaw `0..180°` mapped from `-180..+180`) ve `D10` (Pitch `0..90°` mapped from `0..85°`) — standart Arduino AVR `Servo` kütüphanesi dahildir, donanım takılı değilse bile güvenle çalışır!
+  - Opsiyonel `Servo.h` ile `D9` (Yaw `0..180°` mapped from `-180..+180`) ve `D10` (Pitch `0..90°` mapped from `0..85°`) — `#if __has_include(<Servo.h>)` ile koşullu dahil et (ve `arduino-cli lib install Servo` kuruluysa aktif olsun) ki kütüphane olmasa bile `.ino` her ortamda 0 hatayla derlensin!
 
 ### 3. `arduino/tests/test_fire_control.cpp` (Kapsamlı Doğrulama)
 En az şu 6 senaryoyu gerçek mermi uçuş simülasyonuyla doğrula:
