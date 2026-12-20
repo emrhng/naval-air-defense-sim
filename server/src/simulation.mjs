@@ -12,23 +12,26 @@ import {
   unpackFlags,
 } from '../../shared/protocol.mjs';
 
-const FIRE_RATE_HZ = 7.0;
+const FIRE_RATE_HZ = 20.0; // saniyede 20 çift salvo = 40 mermi/saniye (sol + sağ namlu)
 const FIRE_INTERVAL_S = 1.0 / FIRE_RATE_HZ;
-const DAMAGE_PER_HIT = 50;
+const DAMAGE_PER_HIT = 18;
 const ESCAPE_RADIUS_M = 35.0;
-const PROJECTILE_MAX_AGE_S = 5.0;
+const PROJECTILE_MAX_AGE_S = 3.2;
 const EVENT_TTL_S = 1.5;
-const MAX_EVENTS = 24;
-const AUTO_WAVE_DELAY_S = 2.5;
+const MAX_EVENTS = 32;
+const AUTO_WAVE_DELAY_S = 1.4;
 const MIN_HOSTILE_ALT_M = 25.0;
+const BARREL_HALF_SEP_M = 0.51; // ship.js çift namlu aralığıyla birebir
+const BARREL_TIP_LEN_M = 4.85; // ship.js namlu ucu mesafesiyle birebir
+const CIWS_SPREAD_DEG = 0.28; // hafif gerçekçi CIWS dağılımı
 
 // İki bağımsız servo motor dinamiği (Yaw: sağa/sola, Pitch: aşağı/yukarı)
-const YAW_SERVO_MAX_SPEED = 115.0; // °/s
-const YAW_SERVO_ACCEL = 380.0; // °/s²
-const PITCH_SERVO_MAX_SPEED = 80.0; // °/s
-const PITCH_SERVO_ACCEL = 280.0; // °/s²
-const FIRE_ALIGN_YAW_TOL_DEG = 3.2;
-const FIRE_ALIGN_PITCH_TOL_DEG = 2.5;
+const YAW_SERVO_MAX_SPEED = 175.0; // °/s
+const YAW_SERVO_ACCEL = 540.0; // °/s²
+const PITCH_SERVO_MAX_SPEED = 120.0; // °/s
+const PITCH_SERVO_ACCEL = 380.0; // °/s²
+const FIRE_ALIGN_YAW_TOL_DEG = 3.6;
+const FIRE_ALIGN_PITCH_TOL_DEG = 3.0;
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -267,7 +270,7 @@ export class Simulation {
     const profiles = ['weave', 'orbit_dive', 'jink', 'pop_up'];
     const profile = profiles[this._hostileCounter % profiles.length];
     const startAlt = profile === 'pop_up' ? randRange(45, 75) : randRange(90, 235);
-    const speed = randRange(48, 82);
+    const speed = randRange(95, 155);
     const turnDir = Math.random() < 0.5 ? 1 : -1;
 
     const x = Math.sin(az) * startRange;
@@ -419,7 +422,7 @@ export class Simulation {
       sectorAzimuthRad !== null ? sectorAzimuthRad : randRange(-Math.PI, Math.PI);
     const startRange = randRange(600, 780);
     const alt = randRange(130, 240);
-    const speed = randRange(42, 68);
+    const speed = randRange(85, 125);
 
     const x = Math.sin(az) * startRange;
     const z = -Math.cos(az) * startRange;
@@ -602,17 +605,33 @@ export class Simulation {
     }
   }
 
-  fireSingleProjectile() {
+  fireSingleProjectile({ barrelSide = 0, spreadDeg = 0 } = {}) {
     const roll = this.ship.rollDeg;
     const pitch = this.ship.pitchDeg;
 
-    // Taret namlusunun dünya konumu ve yönü:
-    // Arduino'nun döndürdüğü localYaw/localPitch geminin o anki yatışıyla dünyaya çevrilir.
-    const origin = shipLocalToWorld(PHYSICS.TURRET_OFFSET, roll, pitch);
-    const localDir = anglesToDir(
-      this.ship.turret.localYawDeg,
-      this.ship.turret.localPitchDeg
-    );
+    const jitterYaw = spreadDeg > 0 ? randRange(-spreadDeg, spreadDeg) : 0;
+    const jitterPitch = spreadDeg > 0 ? randRange(-spreadDeg, spreadDeg) : 0;
+    const yawDeg = this.ship.turret.localYawDeg + jitterYaw;
+    const pitchDeg = this.ship.turret.localPitchDeg + jitterPitch;
+
+    // İki namlunun gerçek sol (-1) / sağ (+1) uç pozisyonu (gemi lokal ekseninde)
+    const forwardLocal = anglesToDir(this.ship.turret.localYawDeg, this.ship.turret.localPitchDeg);
+    const yawRad = (this.ship.turret.localYawDeg * Math.PI) / 180;
+    const rightLocal = { x: Math.cos(yawRad), y: 0, z: Math.sin(yawRad) };
+    const muzzleLocal = {
+      x:
+        PHYSICS.TURRET_OFFSET.x +
+        (barrelSide !== 0 ? forwardLocal.x * BARREL_TIP_LEN_M + rightLocal.x * (barrelSide * BARREL_HALF_SEP_M) : 0),
+      y:
+        PHYSICS.TURRET_OFFSET.y +
+        (barrelSide !== 0 ? forwardLocal.y * BARREL_TIP_LEN_M : 0),
+      z:
+        PHYSICS.TURRET_OFFSET.z +
+        (barrelSide !== 0 ? forwardLocal.z * BARREL_TIP_LEN_M + rightLocal.z * (barrelSide * BARREL_HALF_SEP_M) : 0),
+    };
+
+    const origin = shipLocalToWorld(muzzleLocal, roll, pitch);
+    const localDir = anglesToDir(yawDeg, pitchDeg);
     const worldDir = shipLocalToWorld(localDir, roll, pitch);
 
     const proj = {
@@ -629,6 +648,13 @@ export class Simulation {
     this.projectiles.push(proj);
     this.stats.shotsFired += 1;
     return proj;
+  }
+
+  fireTwinSalvo() {
+    return [
+      this.fireSingleProjectile({ barrelSide: -1, spreadDeg: CIWS_SPREAD_DEG }),
+      this.fireSingleProjectile({ barrelSide: 1, spreadDeg: CIWS_SPREAD_DEG }),
+    ];
   }
 
   step(dt = 1 / 30) {
@@ -681,10 +707,10 @@ export class Simulation {
     }
     this.targets = survivors;
 
-    // 3) Otomatik ateş (CIWS ~7 mermi/sn)
+    // 3) Otomatik ateş (çift namlulu yüksek tempolu CIWS — sol + sağ namlu birlikte!)
     this._fireCooldown = Math.max(0, this._fireCooldown - dt);
     if (this.ship.turret.firing && this._fireCooldown <= 0) {
-      this.fireSingleProjectile();
+      this.fireTwinSalvo();
       this._fireCooldown = FIRE_INTERVAL_S;
     }
 

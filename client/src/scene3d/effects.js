@@ -71,9 +71,9 @@ export function createEffects(scene) {
       }
       const tracer = tracers.get(p.id);
       // Mock akışında aynı kimlik namluya geri dönebilir.
-      tracer.position.lerp(p,tracer.position.distanceToSquared(p)>2500 ? 1 : alpha);
+      tracer.position.lerp(p,tracer.position.distanceToSquared(p)>14400 ? 1 : alpha);
       velocity.set(p.vx,p.vy,p.vz);
-      tracer.scale.z = Math.max(1,velocity.length()*.045);
+      tracer.scale.z = Math.max(1,velocity.length()*.035);
       tracer.quaternion.setFromUnitVectors(unitZ,velocity.normalize());
     }
   }

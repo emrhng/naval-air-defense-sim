@@ -140,10 +140,10 @@ export function createShip(scene) {
     ship.rotation.set(curShipPitch, 0, curRoll, 'XYZ');
     yaw.rotation.y = curYaw;
     pitch.rotation.x = curPitch;
-    const pulse = (time*8)%1;
-    flash.visible = turret.firing && pulse<.49;
-    flash.scale.z = 1.2-pulse;
-    guns.position.z = turret.firing ? .21*(1-pulse)**2 : 0;
+    const pulse = (time*22)%1;
+    flash.visible = turret.firing && pulse<.68;
+    flash.scale.z = 1.35 - pulse * 0.6;
+    guns.position.z = turret.firing ? .24*(1-pulse)**2 : 0;
     beam.visible = turret.firing;
     scanner.rotation.y = time*2;
     beacon.visible = time%1<.58;

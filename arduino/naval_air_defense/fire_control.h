@@ -11,8 +11,8 @@
 namespace ads {
 
 static const float GRAVITY = 9.81f;
-static const float MUZZLE_SPEED = 300.0f;
-static const float WIND_ACCEL_K = 0.50f;
+static const float MUZZLE_SPEED = 580.0f;
+static const float WIND_ACCEL_K = 1.35f;
 static const float RADAR_RANGE = 900.0f;
 static const float ENGAGE_RANGE = 750.0f;
 static const float HIT_RADIUS = 14.0f;

@@ -533,6 +533,19 @@ async function runTests() {
     console.log(`[PASS] Test 9: Düşman taktik uçuş profilleri (weave/orbit_dive/jink/pop_up) — ${maneuveredCount}/5 uçak aktif manevra yaptı`);
   }
 
+  // =========================================================================
+  // TEST 10: Çift Namlu (Sol + Sağ) Ayrı Çıkış ve Yüksek Ateş Temposu
+  // =========================================================================
+  {
+    const sim = new Simulation({ autoWave: false, spawnInitial: false });
+    sim.setEnvironment({ windX: 0, windZ: 0, seaState: 0 });
+    sim.setFixedShipAttitude(0, 0);
+    const [leftP, rightP] = sim.fireTwinSalvo();
+    const sep = Math.hypot(rightP.x - leftP.x, rightP.y - leftP.y, rightP.z - leftP.z);
+    assert.ok(Math.abs(sep - 1.02) < 0.05, `Sol ve sağ namlu ~1.02 m aralıklı olmalıydı, alınan: ${sep}`);
+    console.log(`[PASS] Test 10: Çift namlu çıkışı (sol/sağ mesafe=${sep.toFixed(2)} m, hız=${PHYSICS.MUZZLE_SPEED} m/s)`);
+  }
+
   console.log('\nserver/src/server.test.mjs — TÜM TESTLER PASS!');
 }
 

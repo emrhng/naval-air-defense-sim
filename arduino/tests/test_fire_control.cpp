@@ -105,8 +105,8 @@ void test3_MovingTargetHeavyWind() {
   ads::FireSolution sol = ads::solveFireControl(env, &target, 1);
   assert(sol.targetId == 11);
   assert(sol.fire == true);
-  assert(sol.etaMs > 1000);
-  assert(sol.leadDist > 50.0f);
+  assert(sol.etaMs > 500);
+  assert(sol.leadDist > 40.0f);
 
   float miss = simulateProjectileMissMeters(env, target, sol);
   assert(miss < 3.0f);
