@@ -5,14 +5,10 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <Servo.h>
 #include "fire_control.h"
 
-#if defined(__has_include)
-#if __has_include(<Servo.h>)
-#include <Servo.h>
 #define ADS_USE_SERVO 1
-#endif
-#endif
 
 // Opsiyonel fiziksel donanım pinleri (bağlı olmasa da güvenli çalışır)
 static const uint8_t PIN_SERVO_YAW = 9;
