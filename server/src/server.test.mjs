@@ -568,6 +568,34 @@ async function runTests() {
     console.log('[PASS] Test 11: Gerçek 3D Gövde+Kanat OBB hitbox (üstten 4.5 m geçen ıskaladı, kanada giren vurdu)');
   }
 
+  // =========================================================================
+  // TEST 12: 270° Yatay Dönüş Limiti (-135°..+135°) & Arka 90° Köprüüstü Koruması
+  // =========================================================================
+  {
+    const va = new VirtualArduino();
+    va.handleLine(encodeEnvLine({ rollDeg: 0, pitchDeg: 0, windX: 0, windZ: 0, flagsMask: 15 }));
+    // Tam arkada (+Z yönü = 180° -> köprüüstü ölü bölgesi!) düşman
+    va.handleLine(encodeTargetLine({ id: 77, x: 0, y: 120, z: 380, vx: 0, vy: 0, vz: -40, iffCode: 0 }));
+    const rearSol = parseArduinoResponse(va.handleLine(encodeQueryLine(77)));
+    assert.equal(rearSol.fire, false, 'Arka 90° köprüüstü ölü bölgesine ateş açılmamalı');
+    assert.ok(Math.abs(rearSol.localYawDeg) <= 135.01, `Yaw ±135° sınırında kalmalı, alınan: ${rearSol.localYawDeg}`);
+
+    // +130°'den -130°'ye geçerken köprüüstünden (±180°) değil ön pruvadan (0° üzerinden) dönmeli!
+    const sim = new Simulation({ autoWave: false, spawnInitial: false });
+    sim.setEnvironment({ windX: 0, windZ: 0, seaState: 0 });
+    sim.setFixedShipAttitude(0, 0);
+    sim.applyArduinoSolution({ targetId: 1, worldYawDeg: 130, worldPitchDeg: 25, localYawDeg: 130, localPitchDeg: 25, fire: false, etaMs: 500, leadDist: 0 }, { instant: true });
+    sim.applyArduinoSolution({ targetId: 2, worldYawDeg: -130, worldPitchDeg: 25, localYawDeg: -130, localPitchDeg: 25, fire: false, etaMs: 500, leadDist: 0 });
+    let crossedFront = false;
+    for (let i = 0; i < 90; i += 1) {
+      sim.step(1 / 30);
+      assert.ok(Math.abs(sim.ship.turret.localYawDeg) <= 135.01, 'Yaw asla ±135° dışına çıkmamalı');
+      if (Math.abs(sim.ship.turret.localYawDeg) < 15) crossedFront = true;
+    }
+    assert.equal(crossedFront, true, '+130° -> -130° geçişinde pruva (0°) üzerinden dolaşmalıydı');
+    console.log('[PASS] Test 12: 270° mekanik dönüş (-135°..+135°), arka 90° köprüüstü ateş engeli ve pruvadan dönüş');
+  }
+
   console.log('\nserver/src/server.test.mjs — TÜM TESTLER PASS!');
 }
 

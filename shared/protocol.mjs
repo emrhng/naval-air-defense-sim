@@ -8,6 +8,7 @@ export const PHYSICS = Object.freeze({
   RADAR_RANGE: 900.0,
   ENGAGE_RANGE: 750.0,
   HIT_RADIUS: 14.0,
+  MAX_YAW_DEG: 135.0,
   MIN_PITCH_DEG: 2.0,
   MAX_PITCH_DEG: 85.0,
   MAX_TARGETS: 6,

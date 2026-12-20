@@ -604,7 +604,7 @@ export class Simulation {
 
   applyArduinoSolution(sol, { instant = false } = {}) {
     if (!sol) return;
-    const cmdYaw = wrapDeg180(Number(sol.localYawDeg) || 0);
+    const cmdYaw = clamp(wrapDeg180(Number(sol.localYawDeg) || 0), -PHYSICS.MAX_YAW_DEG, PHYSICS.MAX_YAW_DEG);
     const cmdPitch = clamp(Number(sol.localPitchDeg) || 15, PHYSICS.MIN_PITCH_DEG, PHYSICS.MAX_PITCH_DEG);
     const lockedId = Number.isFinite(sol.targetId) ? sol.targetId : -1;
     const cmdFire = Boolean(sol.fire);
@@ -635,7 +635,7 @@ export class Simulation {
   }
 
   _stepTurretServos(dt) {
-    // Motor 1: Yatay (Yaw) servo motoru
+    // Motor 1: Yatay (Yaw) servo motoru — 270° mekanik stoperli (-135°..+135°), köprüüstünden geçmez!
     const yawStep = stepServoAxis(
       this.ship.turret.localYawDeg,
       this._turretCmd.localYawDeg,
@@ -643,9 +643,9 @@ export class Simulation {
       YAW_SERVO_MAX_SPEED,
       YAW_SERVO_ACCEL,
       dt,
-      true
+      false
     );
-    this.ship.turret.localYawDeg = yawStep.pos;
+    this.ship.turret.localYawDeg = clamp(yawStep.pos, -PHYSICS.MAX_YAW_DEG, PHYSICS.MAX_YAW_DEG);
     this._servoVel.yaw = yawStep.vel;
 
     // Motor 2: Dikey (Pitch) servo motoru
@@ -673,7 +673,7 @@ export class Simulation {
     this.ship.turret.worldPitchDeg = worldAng.pitchDeg;
 
     // Namlu ancak iki servo motor da hedef açının üstüne oturduğunda ateşler
-    const yawErr = Math.abs(shortestAngleDiffDeg(this.ship.turret.localYawDeg, this._turretCmd.localYawDeg));
+    const yawErr = Math.abs(this._turretCmd.localYawDeg - this.ship.turret.localYawDeg);
     const pitchErr = Math.abs(this._turretCmd.localPitchDeg - this.ship.turret.localPitchDeg);
     const onTarget = yawErr <= FIRE_ALIGN_YAW_TOL_DEG && pitchErr <= FIRE_ALIGN_PITCH_TOL_DEG;
     this.ship.turret.firing = Boolean(this._turretCmd.fire && onTarget);

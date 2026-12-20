@@ -26,6 +26,23 @@ function grid(ctx, r) {
   circle(ctx, r);
   ctx.fillStyle = background;
   ctx.fill();
+  // Arka 90° köprüüstü ölü bölgesi (taret 270° limitli: -135°..+135°, arka +135°..+225° yasak)
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, r, Math.PI * 0.25, Math.PI * 0.75);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(239, 68, 68, 0.13)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
+  ctx.setLineDash([4, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(252, 165, 165, 0.72)';
+  ctx.font = '600 9px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('KÖR BÖLGE 90°', 0, r * 0.62);
+  ctx.restore();
   for (let i = 0; i < 120; i++) {
     ctx.save();
     ctx.rotate(i * TAU / 120);

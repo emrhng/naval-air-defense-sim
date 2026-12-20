@@ -205,28 +205,28 @@ export function createArduinoRigOverlay(containerElement) {
           <text data-el="txt-fire" x="117" y="29" font-family="monospace" font-size="7.2" fill="#64748b">KAPALI</text>
         </g>
 
-        <!-- SERVO #1: YAW (D9 — SAĞA / SOLA DÖNÜŞ, ÜSTTEN GÖRÜNÜM) -->
+        <!-- SERVO #1: YAW (D9 — SAĞA / SOLA 270° DÖNÜŞ, ARKA 90° KÖR BÖLGE) -->
         <g transform="translate(214, 10)">
           <rect x="0" y="0" width="136" height="84" rx="7" fill="#0b1a28" stroke="#1f445c" stroke-width="1"/>
-          <text x="8" y="13" font-family="monospace" font-size="8.2" font-weight="700" fill="#fdba74">D9 · YAW SERVO</text>
-          <text data-el="txt-yaw" x="128" y="13" font-family="monospace" font-size="8.2" fill="#e2e8f0" text-anchor="end">90°</text>
-          <!-- Açı yayı (0° .. 180°) -->
-          <path d="M 30 62 A 38 38 0 0 1 106 62" fill="none" stroke="#1e3a52" stroke-width="2" stroke-dasharray="3 2"/>
-          <text x="20" y="66" font-family="monospace" font-size="7" fill="#64748b">0°</text>
-          <text x="68" y="22" font-family="monospace" font-size="7" fill="#64748b" text-anchor="middle">90°</text>
-          <text x="116" y="66" font-family="monospace" font-size="7" fill="#64748b" text-anchor="middle">180°</text>
+          <text x="8" y="13" font-family="monospace" font-size="8.2" font-weight="700" fill="#fdba74">D9 · YAW 270°</text>
+          <text data-el="txt-yaw" x="128" y="13" font-family="monospace" font-size="8.2" fill="#e2e8f0" text-anchor="end">0°</text>
+          <!-- 270° aktif yay (-135° .. +135°, merkez 68,52 r=28) -->
+          <path d="M 48.2 71.8 A 28 28 0 1 1 87.8 71.8" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="3 2" opacity="0.6"/>
+          <!-- Arka 90° köprüüstü ölü bölge yayı (kırmızı) -->
+          <path d="M 87.8 71.8 A 28 28 0 0 1 48.2 71.8" fill="none" stroke="#ef4444" stroke-width="2.6" opacity="0.75"/>
+          <text x="34" y="77" font-family="monospace" font-size="6.6" fill="#94a3b8">-135°</text>
+          <text x="68" y="21" font-family="monospace" font-size="6.8" fill="#94a3b8" text-anchor="middle">0°</text>
+          <text x="103" y="77" font-family="monospace" font-size="6.6" fill="#94a3b8" text-anchor="middle">+135°</text>
           <!-- Mavi SG90 Gövde -->
-          <rect x="46" y="54" width="44" height="22" rx="3" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1"/>
-          <rect x="40" y="61" width="6" height="8" rx="1" fill="#1e40af"/>
-          <rect x="90" y="61" width="6" height="8" rx="1" fill="#1e40af"/>
-          <!-- Dönen Beyaz Servo Kolu (pivot: 68, 62) -->
-          <g data-el="arm-yaw" transform="translate(68, 62) rotate(0)">
-            <rect x="-3.5" y="-34" width="7" height="36" rx="3.5" fill="#f8fafc" stroke="#94a3b8" stroke-width="0.9"/>
-            <line x1="0" y1="-34" x2="0" y2="-40" stroke="#fb923c" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="0" cy="-26" r="1.3" fill="#64748b"/>
-            <circle cx="0" cy="-18" r="1.3" fill="#64748b"/>
-            <circle cx="0" cy="0" r="6" fill="#e2e8f0" stroke="#475569" stroke-width="1"/>
-            <circle cx="0" cy="0" r="2.2" fill="#475569"/>
+          <rect x="50" y="45" width="36" height="15" rx="3" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1"/>
+          <!-- Dönen Beyaz Servo Kolu (pivot: 68, 52) -->
+          <g data-el="arm-yaw" transform="translate(68, 52) rotate(0)">
+            <rect x="-3" y="-25" width="6" height="27" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-width="0.9"/>
+            <line x1="0" y1="-25" x2="0" y2="-30" stroke="#fb923c" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="0" cy="-18" r="1.2" fill="#64748b"/>
+            <circle cx="0" cy="-11" r="1.2" fill="#64748b"/>
+            <circle cx="0" cy="0" r="5" fill="#e2e8f0" stroke="#475569" stroke-width="1"/>
+            <circle cx="0" cy="0" r="2" fill="#475569"/>
           </g>
         </g>
 
@@ -286,7 +286,7 @@ export function createArduinoRigOverlay(containerElement) {
     toggleBtn.textContent = collapsed ? 'Göster' : 'Gizle';
   });
 
-  let smoothYaw = 90;
+  let smoothYaw = 0;
   let smoothPitch = 16;
   let lastSeq = -1;
   let commPulse = 0;
@@ -297,30 +297,30 @@ export function createArduinoRigOverlay(containerElement) {
       const { turret } = state.ship;
       const ard = state.arduino || {};
 
-      // Birebir naval_air_defense.ino dönüşümü:
-      // localYawDeg [-180..+180] -> Servo [0..180]
+      // 270° mekanik sektör: localYawDeg [-135..+135] -> fiziksel SG90 [0..180]
       // localPitchDeg [0..85] -> Servo [0..90]
-      const targetServoYaw = clamp((turret.localYawDeg + 180) * 0.5, 0, 180);
+      const targetYawDeg = clamp(turret.localYawDeg, -135, 135);
       const targetServoPitch = clamp(turret.localPitchDeg * (90 / 85), 0, 90);
 
       if (alpha >= 1) {
-        smoothYaw = targetServoYaw;
+        smoothYaw = targetYawDeg;
         smoothPitch = targetServoPitch;
       } else {
-        smoothYaw += (targetServoYaw - smoothYaw) * alpha;
+        smoothYaw += (targetYawDeg - smoothYaw) * alpha;
         smoothPitch += (targetServoPitch - smoothPitch) * alpha;
       }
 
-      // Yaw kolu: 0° = sol (-90°), 90° = düz ileri (0°), 180° = sağ (+90°)
-      armYaw.setAttribute('transform', `translate(68, 62) rotate(${(smoothYaw - 90).toFixed(1)})`);
+      // Yaw kolu: -135° .. 0° (pruva yukarı) .. +135°
+      armYaw.setAttribute('transform', `translate(68, 52) rotate(${smoothYaw.toFixed(1)})`);
       // Pitch kolu: 0° = yatay (0°), 90° = dik yukarı (-90°)
       armPitch.setAttribute('transform', `translate(54, 68) rotate(${(-smoothPitch).toFixed(1)})`);
 
+      const yawServo180 = ((smoothYaw + 135) / 270) * 180;
       const yawRounded = Math.round(smoothYaw);
       const pitchRounded = Math.round(smoothPitch);
-      txtYaw.textContent = `${yawRounded}°`;
+      txtYaw.textContent = `${yawRounded > 0 ? '+' : ''}${yawRounded}°`;
       txtPitch.textContent = `${pitchRounded}°`;
-      pwmYaw.textContent = `D9 PWM: ${Math.round(544 + (smoothYaw / 180) * 1856)} µs`;
+      pwmYaw.textContent = `D9 PWM: ${Math.round(544 + (yawServo180 / 180) * 1856)} µs`;
       pwmPitch.textContent = `D10 PWM: ${Math.round(544 + (smoothPitch / 180) * 1856)} µs`;
 
       // Bağlantı rozeti

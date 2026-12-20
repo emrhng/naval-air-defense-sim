@@ -16,6 +16,7 @@ static const float WIND_ACCEL_K = 0.95f;
 static const float RADAR_RANGE = 900.0f;
 static const float ENGAGE_RANGE = 750.0f;
 static const float HIT_RADIUS = 14.0f;
+static const float MAX_YAW_DEG = 135.0f;
 static const float MIN_PITCH_DEG = 2.0f;
 static const float MAX_PITCH_DEG = 85.0f;
 static const float TURRET_X = 0.0f;
@@ -191,6 +192,12 @@ inline int selectPriorityTarget(const EnvState& env, const TargetTrack* targets,
       score += 1000.0f;
     }
 
+    // Arka 90° köprüüstü ölü bölgesindeki (|yaw| > 135°) hedeflere öncelik cezası
+    float roughYaw = atan2f(dx, -dz) * RAD2DEG;
+    if (fabsf(roughYaw) > MAX_YAW_DEG) {
+      score += 500.0f;
+    }
+
     if (score < bestScore) {
       bestScore = score;
       bestIdx = i;
@@ -217,7 +224,7 @@ inline FireSolution solveFireControl(const EnvState& env, const TargetTrack* tar
       float ly = 0.0f;
       float lp = NEUTRAL_PITCH_DEG;
       dirToAngles(neutralLocal, ly, lp);
-      sol.localYawDeg = clampf(ly, -180.0f, 180.0f);
+      sol.localYawDeg = clampf(ly, -MAX_YAW_DEG, MAX_YAW_DEG);
       sol.localPitchDeg = clampf(lp, MIN_PITCH_DEG, MAX_PITCH_DEG);
     }
     return sol;
@@ -283,6 +290,7 @@ inline FireSolution solveFireControl(const EnvState& env, const TargetTrack* tar
   float rawLocalPitchDeg = 0.0f;
   dirToAngles(uLocal, rawLocalYawDeg, rawLocalPitchDeg);
 
+  bool inYawLimits = (rawLocalYawDeg >= -MAX_YAW_DEG) && (rawLocalYawDeg <= MAX_YAW_DEG);
   bool inPitchLimits =
       (rawLocalPitchDeg >= MIN_PITCH_DEG) && (rawLocalPitchDeg <= MAX_PITCH_DEG);
 
@@ -295,9 +303,9 @@ inline FireSolution solveFireControl(const EnvState& env, const TargetTrack* tar
   sol.iffStatus = IFF_HOSTILE;
   sol.worldYawDeg = worldYawDeg;
   sol.worldPitchDeg = worldPitchDeg;
-  sol.localYawDeg = clampf(rawLocalYawDeg, -180.0f, 180.0f);
+  sol.localYawDeg = clampf(rawLocalYawDeg, -MAX_YAW_DEG, MAX_YAW_DEG);
   sol.localPitchDeg = clampf(rawLocalPitchDeg, MIN_PITCH_DEG, MAX_PITCH_DEG);
-  sol.fire = autoFire && (rawDist <= ENGAGE_RANGE) && inPitchLimits;
+  sol.fire = autoFire && (rawDist <= ENGAGE_RANGE) && inYawLimits && inPitchLimits;
   sol.etaMs = (int)(t * 1000.0f + 0.5f);
   sol.leadDist = leadDist;
 

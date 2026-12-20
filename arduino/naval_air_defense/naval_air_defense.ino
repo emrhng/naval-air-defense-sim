@@ -1,8 +1,3 @@
-// Naval Air Defense System - Arduino Uno Firmware (ATmega328P)
-// Sorumlu: Uğur (docs/roles/ugur.md)
-// Protokol: docs/PROTOCOL.md (115200 baud, ASCII satır tabanlı, <= 58 byte)
-// SRAM Güvenliği: String sınıfı KULLANILMAZ, yalnızca sabit char rxBuf[64] kullanılır.
-
 #include <stdlib.h>
 #include <string.h>
 #include <Servo.h>
@@ -10,7 +5,6 @@
 
 #define ADS_USE_SERVO 1
 
-// Opsiyonel fiziksel donanım pinleri (bağlı olmasa da güvenli çalışır)
 static const uint8_t PIN_SERVO_YAW = 9;
 static const uint8_t PIN_SERVO_PITCH = 10;
 static const uint8_t PIN_LED_FIRE = 11;
@@ -63,13 +57,12 @@ static void applyHardwareOutputs(const ads::FireSolution& sol) {
   digitalWrite(PIN_LED_HB, hbState ? HIGH : LOW);
 
 #ifdef ADS_USE_SERVO
-  // localYawDeg [-180..+180] -> Servo [0..180] (hedef açı güncellenir, loop'ta yumuşak sürülür)
-  float yawAngle = (sol.localYawDeg + 180.0f) * 0.5f;
+  // localYawDeg [-135..+135] (270° sektör) -> fiziksel SG90 [0..180]
+  float yawAngle = (sol.localYawDeg + ads::MAX_YAW_DEG) * (180.0f / (2.0f * ads::MAX_YAW_DEG));
   if (yawAngle < 0.0f) yawAngle = 0.0f;
   if (yawAngle > 180.0f) yawAngle = 180.0f;
   targetServoYaw = yawAngle;
 
-  // localPitchDeg [0..85] -> Servo [0..90]
   float pitchAngle = sol.localPitchDeg * (90.0f / 85.0f);
   if (pitchAngle < 0.0f) pitchAngle = 0.0f;
   if (pitchAngle > 90.0f) pitchAngle = 90.0f;
@@ -199,7 +192,6 @@ void loop() {
       if (rxLen < sizeof(rxBuf) - 1) {
         rxBuf[rxLen++] = c;
       } else {
-        // Tampon taşmasına karşı satırı güvenli sıfırla
         rxLen = 0;
       }
     }

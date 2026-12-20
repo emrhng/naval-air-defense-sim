@@ -91,16 +91,18 @@ export function solveBallistics(target, env) {
     rawLocalPitchDeg = localAngles.pitchDeg;
   }
 
+  const inYawLimits =
+    rawLocalYawDeg >= -PHYSICS.MAX_YAW_DEG && rawLocalYawDeg <= PHYSICS.MAX_YAW_DEG;
   const inPitchLimits =
     rawLocalPitchDeg >= PHYSICS.MIN_PITCH_DEG && rawLocalPitchDeg <= PHYSICS.MAX_PITCH_DEG;
-  const localYawDeg = clamp(rawLocalYawDeg, -180, 180);
+  const localYawDeg = clamp(rawLocalYawDeg, -PHYSICS.MAX_YAW_DEG, PHYSICS.MAX_YAW_DEG);
   const localPitchDeg = clamp(rawLocalPitchDeg, PHYSICS.MIN_PITCH_DEG, PHYSICS.MAX_PITCH_DEG);
 
   // Önleme mesafesi: nişan noktası ile hedefin şimdiki konumu arası fark
   const leadDist = Math.hypot(aimDx - rx, aimDy - ry, aimDz - rz);
   const etaMs = Math.max(0, Math.round(t * 1000));
   const fire = Boolean(
-    flags.autoFire && rawDist <= PHYSICS.ENGAGE_RANGE && inPitchLimits
+    flags.autoFire && rawDist <= PHYSICS.ENGAGE_RANGE && inYawLimits && inPitchLimits
   );
 
   return {
@@ -159,6 +161,12 @@ export function selectPriorityTarget(targets, env) {
     // Ateş menzili içindeki hedefler daima radar-dışı-ateş hedeflerinin önünde
     if (dist > PHYSICS.ENGAGE_RANGE) {
       threatScore += 1000.0;
+    }
+
+    // Arka 90° köprüüstü ölü bölgesindeki (|yaw| > 135°) hedeflere öncelik cezası
+    const roughYaw = (Math.atan2(dx, -dz) * 180) / Math.PI;
+    if (Math.abs(roughYaw) > PHYSICS.MAX_YAW_DEG) {
+      threatScore += 500.0;
     }
 
     if (threatScore < bestScore) {
@@ -272,7 +280,7 @@ export class VirtualArduino {
         };
         const uLocal = worldToShipLocal(uWorld, this.env.rollDeg, this.env.pitchDeg);
         const ang = dirToAngles(uLocal.x, uLocal.y, uLocal.z);
-        ly = clamp(wrapYawDeg(ang.yawDeg), -180, 180);
+        ly = clamp(wrapYawDeg(ang.yawDeg), -PHYSICS.MAX_YAW_DEG, PHYSICS.MAX_YAW_DEG);
         lp = clamp(ang.pitchDeg, PHYSICS.MIN_PITCH_DEG, PHYSICS.MAX_PITCH_DEG);
       }
       return [

@@ -27,7 +27,7 @@ Sağ-el, **Y-yukarı** sistemi (Three.js ile birebir uyumlu, tüm uzunluklar **m
   - `+rollDeg`: Sancağa (sağa, `+X` aşağı) yatma.
   - `+pitchDeg`: Pruvanın (önün, `-Z`) yukarı kalkması.
 - **Taret Lokal Açı Limitleri:**
-  - `localYawDeg ∈ [-180, +180]`
+  - `localYawDeg ∈ [-135, +135]` (270° ön/yan sektör; arka 90° köprüüstü ölü bölgesi)
   - `localPitchDeg ∈ [2, 85]` (güverteye/suya ateş engeli)
 
 ---

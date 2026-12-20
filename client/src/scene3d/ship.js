@@ -133,7 +133,8 @@ export function createShip(scene) {
     } else {
       curRoll += (tgtRoll - curRoll) * alpha;
       curShipPitch += (tgtShipPitch - curShipPitch) * alpha;
-      curYaw = lerpAngle(curYaw, tgtYaw, alpha);
+      // 270° mekanik stoperli Yaw (-135°..+135°): köprüüstünden atlamak yerine doğrusal izler
+      curYaw += (tgtYaw - curYaw) * alpha;
       curPitch += (tgtPitch - curPitch) * alpha;
     }
 
