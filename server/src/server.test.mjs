@@ -513,8 +513,8 @@ async function runTests() {
     });
 
     const maxTurnById = new Map(initialDirs.map((d) => [d.id, 0]));
-    for (let i = 0; i < 90; i += 1) {
-      sim.step(1 / 30); // 3 saniye uçuş
+    for (let i = 0; i < 150; i += 1) {
+      sim.step(1 / 30); // 5 saniye uçuş
       for (const init of initialDirs) {
         const now = sim.targets.find((t) => t.id === init.id);
         if (!now) continue;

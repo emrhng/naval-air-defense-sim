@@ -14,7 +14,7 @@ import {
 
 const FIRE_RATE_HZ = 20.0; // saniyede 20 çift salvo = 40 mermi/saniye (sol + sağ namlu)
 const FIRE_INTERVAL_S = 1.0 / FIRE_RATE_HZ;
-const DAMAGE_PER_HIT = 18;
+const DAMAGE_PER_HIT = 25; // 4 gerçek gövde/kanat isabetiyle imha
 const ESCAPE_RADIUS_M = 35.0;
 const PROJECTILE_MAX_AGE_S = 3.2;
 const EVENT_TTL_S = 1.5;
@@ -23,7 +23,7 @@ const AUTO_WAVE_DELAY_S = 1.4;
 const MIN_HOSTILE_ALT_M = 25.0;
 const BARREL_HALF_SEP_M = 0.51; // ship.js çift namlu aralığıyla birebir
 const BARREL_TIP_LEN_M = 4.85; // ship.js namlu ucu mesafesiyle birebir
-const CIWS_SPREAD_DEG = 0.28; // hafif gerçekçi CIWS dağılımı
+const CIWS_SPREAD_DEG = 0.20; // gerçekçi sıkı CIWS dağılımı
 
 // Gerçek 3D jet geometrisine (aircraft.js) birebir oturan 2 parçalı yönelimli hitbox (OBB):
 // Gövde (burundan kuyruğa) + Delta Kanat (sol-sağ kanat açıklığı). Küre değil, gerçek uçak şekli!
@@ -133,12 +133,12 @@ function checkAircraftHitbox(p0, p1, t0, t1, target) {
 }
 
 // İki bağımsız servo motor dinamiği (Yaw: sağa/sola, Pitch: aşağı/yukarı — ağır namlu hissi)
-const YAW_SERVO_MAX_SPEED = 135.0; // °/s
-const YAW_SERVO_ACCEL = 360.0; // °/s²
-const PITCH_SERVO_MAX_SPEED = 55.0; // °/s (dikey elevasyon daha ağır/oturaklı)
-const PITCH_SERVO_ACCEL = 145.0; // °/s²
-const FIRE_ALIGN_YAW_TOL_DEG = 3.6;
-const FIRE_ALIGN_PITCH_TOL_DEG = 3.0;
+const YAW_SERVO_MAX_SPEED = 140.0; // °/s
+const YAW_SERVO_ACCEL = 380.0; // °/s²
+const PITCH_SERVO_MAX_SPEED = 68.0; // °/s (dikey elevasyon oturaklı ama dalgaya yetişir)
+const PITCH_SERVO_ACCEL = 195.0; // °/s²
+const FIRE_ALIGN_YAW_TOL_DEG = 1.6;
+const FIRE_ALIGN_PITCH_TOL_DEG = 1.5;
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -372,12 +372,14 @@ export class Simulation {
 
   _spawnHostile(sectorAzimuthRad = null) {
     const az =
-      sectorAzimuthRad !== null ? sectorAzimuthRad : randRange(-Math.PI, Math.PI);
+      sectorAzimuthRad !== null
+        ? sectorAzimuthRad
+        : randRange(-125 * (Math.PI / 180), 125 * (Math.PI / 180));
     const startRange = randRange(700, 860);
     const profiles = ['weave', 'orbit_dive', 'jink', 'pop_up'];
     const profile = profiles[this._hostileCounter % profiles.length];
     const startAlt = profile === 'pop_up' ? randRange(45, 75) : randRange(90, 235);
-    const speed = randRange(95, 155);
+    const speed = randRange(78, 118);
     const turnDir = Math.random() < 0.5 ? 1 : -1;
 
     const x = Math.sin(az) * startRange;
@@ -450,44 +452,44 @@ export class Simulation {
       }
     }
 
-    let lateralBias = 0; // teğet bileşeni (-1.4 .. +1.4)
+    let lateralBias = 0; // teğet bileşeni (-1.0 .. +1.0)
     let targetAlt = ai.baseAlt;
-    let turnRateRadS = 1.05; // gerçekçi jet dönüş hızı (~60 °/s)
+    let turnRateRadS = 0.52; // gerçekçi 3-4G jet dönüş hızı (~30-40 °/s)
 
     if (ai.profile === 'weave') {
-      // S-manevrası: sürekli sağa-sola kıvrılarak + dalgalı irtifayla yaklaşır
-      const wave = Math.sin(ai.age * 1.15 + ai.phase);
-      lateralBias = wave * (isLocked ? 1.15 : 0.82);
-      targetAlt = clamp(ai.baseAlt + Math.cos(ai.age * 0.9 + ai.phase) * 38, 45, 250);
-      turnRateRadS = 1.25;
+      // S-manevrası: geniş, akıcı sağa-sola kıvrılma + dalgalı irtifa
+      const wave = Math.sin(ai.age * 0.65 + ai.phase);
+      lateralBias = wave * (isLocked ? 0.78 : 0.60);
+      targetAlt = clamp(ai.baseAlt + Math.cos(ai.age * 0.55 + ai.phase) * 32, 48, 250);
+      turnRateRadS = 0.58;
     } else if (ai.profile === 'orbit_dive') {
       // Geniş spiral kavis: yüksek çapraz hızla dönüp yaklaşınca dalışa geçer
-      const swirl = horizDist > 260 ? 1.15 : 0.45;
-      lateralBias = ai.turnDir * (swirl + 0.25 * Math.sin(ai.age * 0.8 + ai.phase));
-      targetAlt = horizDist > 340 ? clamp(ai.baseAlt, 110, 250) : clamp(40 + horizDist * 0.28, 40, 180);
-      turnRateRadS = 1.0;
+      const swirl = horizDist > 260 ? 0.92 : 0.35;
+      lateralBias = ai.turnDir * (swirl + 0.18 * Math.sin(ai.age * 0.55 + ai.phase));
+      targetAlt = horizDist > 340 ? clamp(ai.baseAlt, 110, 250) : clamp(45 + horizDist * 0.28, 45, 180);
+      turnRateRadS = 0.50;
     } else if (ai.profile === 'pop_up') {
       // Alçak süzülme + 360 m civarında ani zıplama (pop-up attack)
-      lateralBias = Math.sin(ai.age * 0.95 + ai.phase) * 0.65 + ai.turnDir * 0.35;
+      lateralBias = Math.sin(ai.age * 0.6 + ai.phase) * 0.48 + ai.turnDir * 0.25;
       if (horizDist > 420) {
-        targetAlt = 48;
+        targetAlt = 50;
       } else if (horizDist > 230) {
-        targetAlt = 175;
+        targetAlt = 165;
       } else {
-        targetAlt = 42;
+        targetAlt = 44;
       }
-      turnRateRadS = 1.3;
+      turnRateRadS = 0.62;
     } else {
-      // 'jink': ateş/kilit altında ani kaçış kırışları
+      // 'jink': ateş/kilit altında yön ve irtifa kırışı
       ai.jinkTimer -= dt;
       if (tookHit || (ai.jinkTimer <= 0 && (isLocked || nearbyThreat || horizDist < 620))) {
         ai.jinkSide = -ai.jinkSide;
-        ai.jinkAltOffset = randRange(-55, 65);
-        ai.jinkTimer = isLocked || nearbyThreat ? randRange(1.1, 1.9) : randRange(1.8, 2.8);
+        ai.jinkAltOffset = randRange(-45, 55);
+        ai.jinkTimer = isLocked || nearbyThreat ? randRange(2.1, 3.2) : randRange(2.6, 3.8);
       }
-      lateralBias = ai.jinkSide * (isLocked || nearbyThreat ? 1.25 : 0.72);
-      targetAlt = clamp(ai.baseAlt + ai.jinkAltOffset, 42, 260);
-      turnRateRadS = isLocked || nearbyThreat ? 1.55 : 1.1;
+      lateralBias = ai.jinkSide * (isLocked || nearbyThreat ? 0.82 : 0.55);
+      targetAlt = clamp(ai.baseAlt + ai.jinkAltOffset, 45, 255);
+      turnRateRadS = isLocked || nearbyThreat ? 0.68 : 0.52;
     }
 
     // Gemiye çok yaklaşınca (< 120 m) son taarruz hattına kır
@@ -564,10 +566,10 @@ export class Simulation {
 
   spawnWave(kind = 'mixed') {
     const spawned = [];
+    const frontSector = (frac) => (-122 + frac * 244) * (Math.PI / 180) + randRange(-0.18, 0.18);
     if (kind === 'hostile') {
-      const base = randRange(-Math.PI, Math.PI);
       for (let i = 0; i < 3; i += 1) {
-        spawned.push(this._spawnHostile(base + i * ((2 * Math.PI) / 3) + randRange(-0.25, 0.25)));
+        spawned.push(this._spawnHostile(frontSector(i / 2)));
       }
     } else if (kind === 'friendly') {
       const base = randRange(-Math.PI, Math.PI);
@@ -575,15 +577,16 @@ export class Simulation {
         spawned.push(this._spawnFriendly(base + i * Math.PI + randRange(-0.3, 0.3)));
       }
     } else if (kind === 'swarm') {
-      const base = randRange(-Math.PI, Math.PI);
       for (let i = 0; i < 5; i += 1) {
-        spawned.push(this._spawnHostile(base + i * ((2 * Math.PI) / 5) + randRange(-0.18, 0.18)));
+        // 4'ü ön 270° sektörde, 1'i arka/yan taraftan sızma
+        const az = i < 4 ? frontSector(i / 3) : Math.PI + randRange(-0.5, 0.5);
+        spawned.push(this._spawnHostile(az));
       }
     } else {
-      // 'mixed': 2 düşman + 2 dost
+      // 'mixed': 2 düşman (ön 270° sektörde) + 2 dost
+      spawned.push(this._spawnHostile(frontSector(0.2)));
+      spawned.push(this._spawnHostile(frontSector(0.8)));
       const base = randRange(-Math.PI, Math.PI);
-      spawned.push(this._spawnHostile(base));
-      spawned.push(this._spawnHostile(base + Math.PI * 0.85));
       spawned.push(this._spawnFriendly(base + Math.PI * 0.42));
       spawned.push(this._spawnFriendly(base - Math.PI * 0.55));
     }
