@@ -1,0 +1,20 @@
+{
+  "name": "naval-air-defense-sim",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Arduino Uno Hardware/Software-in-the-Loop Naval Air Defense (CIWS) Simulation",
+  "type": "module",
+  "scripts": {
+    "doctor": "node scripts/doctor.mjs",
+    "install:all": "npm install --prefix server && npm install --prefix client",
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "build": "npm run build --prefix client",
+    "test:shared": "node shared/protocol.test.mjs",
+    "test:server": "npm test --prefix server",
+    "test:arduino": "node scripts/test-arduino.mjs",
+    "handoff": "node scripts/handoff.mjs",
+    "merge-team": "node scripts/merge-team.mjs"
+  }
+}

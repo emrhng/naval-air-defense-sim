@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Naval Air Defense Sim — Arduino Uno HIL</title>
+  </head>
+  <body>
+    <div id="app">
+      <header id="topbar">
+        <div class="brand">
+          <span class="dot" id="conn-dot"></span>
+          <strong>NAVAL AIR DEFENSE SIM</strong>
+          <span class="badge" id="feed-badge">MOCK FEED</span>
+        </div>
+        <div class="camera-bar">
+          <button data-cam="orbit" class="active">Serbest</button>
+          <button data-cam="deck">Güverte</button>
+          <button data-cam="turret">Taret</button>
+          <button data-cam="chase">Takip</button>
+        </div>
+      </header>
+      <main id="workspace">
+        <section id="scene-root"></section>
+        <aside id="radar-root"></aside>
+      </main>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

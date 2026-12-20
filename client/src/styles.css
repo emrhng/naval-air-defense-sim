@@ -1,0 +1,131 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg: #071018;
+  --panel: #0b1824;
+  --border: #17344a;
+  --text: #d7eef8;
+  --muted: #7aa3b8;
+  --accent: #22d3ee;
+  --ok: #22c55e;
+  --danger: #ef4444;
+  --warn: #f59e0b;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+}
+
+#topbar {
+  height: 44px;
+  padding: 0 14px;
+  background: #09141f;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 8px var(--warn);
+}
+
+.dot.live {
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+.badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--accent);
+  background: rgba(34, 211, 238, 0.08);
+}
+
+.camera-bar {
+  display: flex;
+  gap: 6px;
+}
+
+.camera-bar button {
+  background: #0e2030;
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.camera-bar button.active,
+.camera-bar button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(360px, 460px);
+}
+
+#scene-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: #050c14;
+}
+
+#radar-root {
+  height: 100%;
+  min-height: 0;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+@media (max-width: 960px) {
+  #workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: 55% 45%;
+  }
+  #radar-root {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
