@@ -546,6 +546,28 @@ async function runTests() {
     console.log(`[PASS] Test 10: Çift namlu çıkışı (sol/sağ mesafe=${sep.toFixed(2)} m, hız=${PHYSICS.MUZZLE_SPEED} m/s)`);
   }
 
+  // =========================================================================
+  // TEST 11: Gerçek 3D Gövde + Kanat OBB Hitbox (küre değil!)
+  // =========================================================================
+  {
+    const sim = new Simulation({ autoWave: false, spawnInitial: false });
+    sim.setEnvironment({ windX: 0, windZ: 0, seaState: 0 });
+    sim.setFixedShipAttitude(0, 0);
+    // +Z yönüne uçan durgun/yavaş uçak (kanat X: ±6.8 m, yükseklik Y: ±1.1..2.1 m)
+    sim.addTarget({ id: 50, x: 0, y: 120, z: -200, vx: 0, vy: 0, vz: 1, iffCode: 0, hp: 100 });
+
+    // 1) Uçağın 4 m üstünden geçen mermi (eski 14 m kürede vururdu!) -> ARTIK ISKALAMALI
+    sim.projectiles.push({ id: 1, x: -20, y: 124.5, z: -200, vx: 400, vy: 0, vz: 0, age: 0 });
+    sim.step(0.1);
+    assert.equal(sim.stats.hits, 0, 'Uçağın 4.5 m üstünden geçen mermi ıskalamalıydı');
+
+    // 2) Sol kanat ucuna (x=-5.2 m, y=120 m, z=-201 m) giren mermi -> VURMALI
+    sim.projectiles = [{ id: 2, x: -5.2, y: 120, z: -215, vx: 0, vy: 0, vz: 300, age: 0 }];
+    sim.step(0.1);
+    assert.equal(sim.stats.hits, 1, 'Kanat kutusuna giren mermi isabet etmeliydi');
+    console.log('[PASS] Test 11: Gerçek 3D Gövde+Kanat OBB hitbox (üstten 4.5 m geçen ıskaladı, kanada giren vurdu)');
+  }
+
   console.log('\nserver/src/server.test.mjs — TÜM TESTLER PASS!');
 }
 

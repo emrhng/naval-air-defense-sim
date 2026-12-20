@@ -25,6 +25,113 @@ const BARREL_HALF_SEP_M = 0.51; // ship.js çift namlu aralığıyla birebir
 const BARREL_TIP_LEN_M = 4.85; // ship.js namlu ucu mesafesiyle birebir
 const CIWS_SPREAD_DEG = 0.28; // hafif gerçekçi CIWS dağılımı
 
+// Gerçek 3D jet geometrisine (aircraft.js) birebir oturan 2 parçalı yönelimli hitbox (OBB):
+// Gövde (burundan kuyruğa) + Delta Kanat (sol-sağ kanat açıklığı). Küre değil, gerçek uçak şekli!
+const FUSELAGE_BOX = Object.freeze({
+  minX: -1.8, maxX: 1.8,
+  minY: -1.5, maxY: 2.1, // dikey kuyruk dahil
+  minZ: -6.5, maxZ: 8.2, // egzozdan buruna
+});
+const WING_BOX = Object.freeze({
+  minX: -6.8, maxX: 6.8, // 13.6 m kanat açıklığı
+  minY: -1.1, maxY: 1.1, // ince kanat profili (üstten/alttan geçen ıskalar!)
+  minZ: -4.4, maxZ: 2.6,
+});
+const BROADPHASE_RADIUS_M = 11.0;
+
+function segmentIntersectsAabb(p0, p1, box) {
+  let tMin = 0;
+  let tMax = 1;
+  const axes = [
+    ['x', 'minX', 'maxX'],
+    ['y', 'minY', 'maxY'],
+    ['z', 'minZ', 'maxZ'],
+  ];
+  for (const [k, lo, hi] of axes) {
+    const d = p1[k] - p0[k];
+    if (Math.abs(d) < 1e-9) {
+      if (p0[k] < box[lo] || p0[k] > box[hi]) return null;
+    } else {
+      let t1 = (box[lo] - p0[k]) / d;
+      let t2 = (box[hi] - p0[k]) / d;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tMin = Math.max(tMin, t1);
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) return null;
+    }
+  }
+  return tMin;
+}
+
+/**
+ * Mermi segmentini (p0 -> p1) hareketli uçağın (t0 -> t1) kendi lokal gövde/kanat eksenine çevirip
+ * gerçek 3D Gövde + Kanat OBB çarpışmasını test eder.
+ */
+function checkAircraftHitbox(p0, p1, t0, t1, target) {
+  // 1) Hızlı broadphase elemesi (mermi uçağa 11 m'den fazla uzaksa direkt atla)
+  const broad = segmentClosestApproach(p0, p1, t0, t1);
+  if (broad.dist > BROADPHASE_RADIUS_M) return null;
+
+  // 2) Uçağın yönelim tabanı (aircraft.js lookAt ile birebir: +Z = ileri, +X = sağ, +Y = yukarı)
+  const speed = Math.hypot(target.vx, target.vy, target.vz);
+  let fx = 0, fy = 0, fz = 1;
+  if (speed > 1e-4) {
+    fx = target.vx / speed;
+    fy = target.vy / speed;
+    fz = target.vz / speed;
+  }
+  // right = normalize(worldUp × forward)  [Three.js lookAt +Z kuralı]
+  let rx = fz;
+  let ry = 0;
+  let rz = -fx;
+  const rLen = Math.hypot(rx, rz);
+  if (rLen > 1e-5) {
+    rx /= rLen;
+    rz /= rLen;
+  } else {
+    rx = 1;
+    rz = 0;
+  }
+  // up = forward × right
+  const ux = fy * rz - fz * ry;
+  const uy = fz * rx - fx * rz;
+  const uz = fx * ry - fy * rx;
+
+  // Göreli mermi uç noktaları (uçağın hareketini çıkarıp lokal eksene izdüşür)
+  const rel0 = { x: p0.x - t0.x, y: p0.y - t0.y, z: p0.z - t0.z };
+  const rel1 = { x: p1.x - t1.x, y: p1.y - t1.y, z: p1.z - t1.z };
+
+  const local0 = {
+    x: rel0.x * rx + rel0.y * ry + rel0.z * rz,
+    y: rel0.x * ux + rel0.y * uy + rel0.z * uz,
+    z: rel0.x * fx + rel0.y * fy + rel0.z * fz,
+  };
+  const local1 = {
+    x: rel1.x * rx + rel1.y * ry + rel1.z * rz,
+    y: rel1.x * ux + rel1.y * uy + rel1.z * uz,
+    z: rel1.x * fx + rel1.y * fy + rel1.z * fz,
+  };
+
+  const sBody = segmentIntersectsAabb(local0, local1, FUSELAGE_BOX);
+  const sWing = segmentIntersectsAabb(local0, local1, WING_BOX);
+  let sHit = null;
+  if (sBody !== null && sWing !== null) sHit = Math.min(sBody, sWing);
+  else if (sBody !== null) sHit = sBody;
+  else if (sWing !== null) sHit = sWing;
+
+  if (sHit === null) return null;
+
+  return {
+    s: sHit,
+    part: sBody !== null && (sWing === null || sBody <= sWing) ? 'FUSELAGE' : 'WING',
+    hitPos: {
+      x: p0.x + (p1.x - p0.x) * sHit,
+      y: p0.y + (p1.y - p0.y) * sHit,
+      z: p0.z + (p1.z - p0.z) * sHit,
+    },
+  };
+}
+
 // İki bağımsız servo motor dinamiği (Yaw: sağa/sola, Pitch: aşağı/yukarı — ağır namlu hissi)
 const YAW_SERVO_MAX_SPEED = 135.0; // °/s
 const YAW_SERVO_ACCEL = 360.0; // °/s²
@@ -733,19 +840,19 @@ export class Simulation {
       p.vz += az * dt;
       p.age += dt;
 
-      // Yakınlık tapalı (HIT_RADIUS = 14 m) çarpışma kontrolü
+      // Gerçek 3D Gövde + Kanat OBB çarpışma kontrolü (küre değil!)
       let hitTarget = null;
       let hitInfo = null;
-      let bestDist = PHYSICS.HIT_RADIUS;
+      let bestS = Infinity;
 
       for (const t of this.targets) {
         if (t.hp <= 0) continue;
         const prevT = prevTargetPos.get(t.id) || t;
-        const approach = segmentClosestApproach(prevP, p, prevT, t);
-        if (approach.dist <= bestDist) {
-          bestDist = approach.dist;
+        const hit = checkAircraftHitbox(prevP, p, prevT, t, t);
+        if (hit && hit.s < bestS) {
+          bestS = hit.s;
           hitTarget = t;
-          hitInfo = approach;
+          hitInfo = hit;
         }
       }
 
