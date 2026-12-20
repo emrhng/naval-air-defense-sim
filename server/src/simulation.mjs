@@ -253,6 +253,7 @@ export class Simulation {
       iffStatus: friendly ? 'FRIEND' : 'HOSTILE',
       hp: Number(spec.hp ?? 100),
       distance: 0,
+      _ai: spec._ai || null,
     };
     target.distance = Math.hypot(target.x, target.y, target.z);
     this.targets.push(target);
@@ -262,33 +263,155 @@ export class Simulation {
   _spawnHostile(sectorAzimuthRad = null) {
     const az =
       sectorAzimuthRad !== null ? sectorAzimuthRad : randRange(-Math.PI, Math.PI);
-    const startRange = randRange(680, 840);
-    const startAlt = randRange(65, 235);
-    const speed = randRange(38, 82);
+    const startRange = randRange(700, 860);
+    const profiles = ['weave', 'orbit_dive', 'jink', 'pop_up'];
+    const profile = profiles[this._hostileCounter % profiles.length];
+    const startAlt = profile === 'pop_up' ? randRange(45, 75) : randRange(90, 235);
+    const speed = randRange(48, 82);
+    const turnDir = Math.random() < 0.5 ? 1 : -1;
 
     const x = Math.sin(az) * startRange;
     const z = -Math.cos(az) * startRange;
     const y = startAlt;
 
-    // Gemiye doğru yaklaşma vektörü (hafif yanal sapma + kontrollü alçalma)
-    const aimX = randRange(-12, 12);
-    const aimY = randRange(28, 70);
-    const aimZ = randRange(-12, 12);
-    const dx = aimX - x;
-    const dy = aimY - y;
-    const dz = aimZ - z;
-    const len = Math.hypot(dx, dy, dz) || 1;
+    // İlk hız vektörü: doğrudan dimdik değil, profiline göre çapraz/kavisli giriş
+    const toShipX = -x;
+    const toShipZ = -z;
+    const hLen = Math.hypot(toShipX, toShipZ) || 1;
+    const radX = toShipX / hLen;
+    const radZ = toShipZ / hLen;
+    const tanX = -radZ * turnDir;
+    const tanZ = radX * turnDir;
+
+    const crossWeight = profile === 'orbit_dive' ? 0.72 : 0.42;
+    const dirX = radX + tanX * crossWeight;
+    const dirZ = radZ + tanZ * crossWeight;
+    const dirY = -0.05;
+    const dLen = Math.hypot(dirX, dirY, dirZ) || 1;
 
     return this.addTarget({
       x,
       y,
       z,
-      vx: (dx / len) * speed,
-      vy: (dy / len) * speed,
-      vz: (dz / len) * speed,
+      vx: (dirX / dLen) * speed,
+      vy: (dirY / dLen) * speed,
+      vz: (dirZ / dLen) * speed,
       iffCode: Math.random() < 0.35 ? Math.floor(randRange(1000, 9999)) : 0, // Sahte veya kapalı transponder
       hp: 100,
+      _ai: {
+        profile,
+        speed,
+        turnDir,
+        phase: randRange(0, Math.PI * 2),
+        age: 0,
+        baseAlt: startAlt,
+        jinkTimer: randRange(0.5, 1.1),
+        jinkSide: turnDir,
+        jinkAltOffset: 0,
+        lastHp: 100,
+      },
     });
+  }
+
+  _updateTargetManeuver(t, dt) {
+    const ai = t._ai;
+    if (!ai || t.iffStatus !== 'HOSTILE') return;
+
+    ai.age += dt;
+    const horizDist = Math.hypot(t.x, t.z) || 1;
+    // Gemiye doğru birim yatay vektör ve ona dik teğet vektör
+    const radX = -t.x / horizDist;
+    const radZ = -t.z / horizDist;
+    const tanX = -radZ;
+    const tanZ = radX;
+
+    // Yakın mermi veya kilit altında tehlike algısı
+    const isLocked = this.ship.turret.lockedTargetId === t.id;
+    const tookHit = t.hp < ai.lastHp;
+    ai.lastHp = t.hp;
+    let nearbyThreat = false;
+    for (const p of this.projectiles) {
+      const dx = p.x - t.x;
+      const dy = p.y - t.y;
+      const dz = p.z - t.z;
+      if (dx * dx + dy * dy + dz * dz < 110 * 110) {
+        nearbyThreat = true;
+        break;
+      }
+    }
+
+    let lateralBias = 0; // teğet bileşeni (-1.4 .. +1.4)
+    let targetAlt = ai.baseAlt;
+    let turnRateRadS = 1.05; // gerçekçi jet dönüş hızı (~60 °/s)
+
+    if (ai.profile === 'weave') {
+      // S-manevrası: sürekli sağa-sola kıvrılarak + dalgalı irtifayla yaklaşır
+      const wave = Math.sin(ai.age * 1.15 + ai.phase);
+      lateralBias = wave * (isLocked ? 1.15 : 0.82);
+      targetAlt = clamp(ai.baseAlt + Math.cos(ai.age * 0.9 + ai.phase) * 38, 45, 250);
+      turnRateRadS = 1.25;
+    } else if (ai.profile === 'orbit_dive') {
+      // Geniş spiral kavis: yüksek çapraz hızla dönüp yaklaşınca dalışa geçer
+      const swirl = horizDist > 260 ? 1.15 : 0.45;
+      lateralBias = ai.turnDir * (swirl + 0.25 * Math.sin(ai.age * 0.8 + ai.phase));
+      targetAlt = horizDist > 340 ? clamp(ai.baseAlt, 110, 250) : clamp(40 + horizDist * 0.28, 40, 180);
+      turnRateRadS = 1.0;
+    } else if (ai.profile === 'pop_up') {
+      // Alçak süzülme + 360 m civarında ani zıplama (pop-up attack)
+      lateralBias = Math.sin(ai.age * 0.95 + ai.phase) * 0.65 + ai.turnDir * 0.35;
+      if (horizDist > 420) {
+        targetAlt = 48;
+      } else if (horizDist > 230) {
+        targetAlt = 175;
+      } else {
+        targetAlt = 42;
+      }
+      turnRateRadS = 1.3;
+    } else {
+      // 'jink': ateş/kilit altında ani kaçış kırışları
+      ai.jinkTimer -= dt;
+      if (tookHit || (ai.jinkTimer <= 0 && (isLocked || nearbyThreat || horizDist < 620))) {
+        ai.jinkSide = -ai.jinkSide;
+        ai.jinkAltOffset = randRange(-55, 65);
+        ai.jinkTimer = isLocked || nearbyThreat ? randRange(1.1, 1.9) : randRange(1.8, 2.8);
+      }
+      lateralBias = ai.jinkSide * (isLocked || nearbyThreat ? 1.25 : 0.72);
+      targetAlt = clamp(ai.baseAlt + ai.jinkAltOffset, 42, 260);
+      turnRateRadS = isLocked || nearbyThreat ? 1.55 : 1.1;
+    }
+
+    // Gemiye çok yaklaşınca (< 120 m) son taarruz hattına kır
+    if (horizDist < 120) {
+      lateralBias *= horizDist / 120;
+    }
+
+    const desiredX = radX + tanX * lateralBias;
+    const desiredZ = radZ + tanZ * lateralBias;
+    const altErr = targetAlt - t.y;
+    const desiredY = clamp(altErr * 0.012, -0.42, 0.42);
+    const desLen = Math.hypot(desiredX, desiredY, desiredZ) || 1;
+    const dx = desiredX / desLen;
+    const dy = desiredY / desLen;
+    const dz = desiredZ / desLen;
+
+    // Mevcut yönü hedef yöne sınırlı dönüş hızıyla (turnRateRadS) yumuşakça çevir
+    const curSpeed = Math.hypot(t.vx, t.vy, t.vz) || ai.speed;
+    const cx = t.vx / curSpeed;
+    const cy = t.vy / curSpeed;
+    const cz = t.vz / curSpeed;
+    const blend = clamp(turnRateRadS * dt, 0, 1);
+
+    let nx = cx + (dx - cx) * blend;
+    let ny = cy + (dy - cy) * blend;
+    let nz = cz + (dz - cz) * blend;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    nx /= nLen;
+    ny /= nLen;
+    nz /= nLen;
+
+    t.vx = nx * ai.speed;
+    t.vy = ny * ai.speed;
+    t.vz = nz * ai.speed;
   }
 
   _spawnFriendly(sectorAzimuthRad = null) {
@@ -527,6 +650,7 @@ export class Simulation {
 
     for (const t of this.targets) {
       prevTargetPos.set(t.id, { x: t.x, y: t.y, z: t.z });
+      this._updateTargetManeuver(t, dt);
 
       t.x += t.vx * dt;
       t.y += t.vy * dt;

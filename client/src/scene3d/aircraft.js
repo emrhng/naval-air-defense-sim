@@ -48,10 +48,23 @@ export function createAircraft(scene) {
         model.root.position.copy(t);
         jets.set(t.id,model);
       }
-      const {root,jet,lock} = jets.get(t.id);
+      const model = jets.get(t.id);
+      const {root,jet,lock} = model;
       root.position.lerp(t,alpha);
       ahead.set(t.vx,t.vy,t.vz);
-      if (ahead.lengthSq()>0) jet.lookAt(ahead.add(root.position));
+      if (ahead.lengthSq()>0) {
+        const heading = Math.atan2(t.vx, t.vz);
+        if (model.prevHeading !== undefined && alpha < 1) {
+          let dH = ((heading - model.prevHeading + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+          const targetBank = Math.max(-0.95, Math.min(0.95, -dH * 14));
+          model.bank = (model.bank || 0) + (targetBank - (model.bank || 0)) * Math.min(1, alpha * 0.6);
+        } else {
+          model.bank = 0;
+        }
+        model.prevHeading = heading;
+        jet.lookAt(ahead.add(root.position));
+        if (model.bank) jet.rotateZ(model.bank);
+      }
       lock.visible = t.id===lockId;
       lock.rotation.z = time*1.6;
     }

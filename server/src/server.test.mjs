@@ -500,6 +500,39 @@ async function runTests() {
     console.log('[PASS] Test 8: Çift servo motor (Yaw + Pitch) kademeli dönüş ve hizalamalı ateş izni');
   }
 
+  // =========================================================================
+  // TEST 9: Düşman Taktik Manevraları (dümdüz uçmama + yön/irtifa değişimi)
+  // =========================================================================
+  {
+    const sim = new Simulation({ autoWave: false, spawnInitial: false });
+    const spawned = sim.spawnWave('swarm');
+    assert.equal(spawned.length, 5);
+    const initialDirs = spawned.map((t) => {
+      const len = Math.hypot(t.vx, t.vy, t.vz) || 1;
+      return { id: t.id, x: t.vx / len, y: t.vy / len, z: t.vz / len };
+    });
+
+    const maxTurnById = new Map(initialDirs.map((d) => [d.id, 0]));
+    for (let i = 0; i < 90; i += 1) {
+      sim.step(1 / 30); // 3 saniye uçuş
+      for (const init of initialDirs) {
+        const now = sim.targets.find((t) => t.id === init.id);
+        if (!now) continue;
+        const len = Math.hypot(now.vx, now.vy, now.vz) || 1;
+        const dot = (now.vx / len) * init.x + (now.vy / len) * init.y + (now.vz / len) * init.z;
+        const deg = (Math.acos(Math.max(-1, Math.min(1, dot))) * 180) / Math.PI;
+        if (deg > maxTurnById.get(init.id)) maxTurnById.set(init.id, deg);
+      }
+    }
+
+    let maneuveredCount = 0;
+    for (const deg of maxTurnById.values()) {
+      if (deg > 10) maneuveredCount += 1;
+    }
+    assert.ok(maneuveredCount >= 4, `Düşman uçaklar kaçış/kavis manevrası yapmalıydı (manevra yapan: ${maneuveredCount}/5)`);
+    console.log(`[PASS] Test 9: Düşman taktik uçuş profilleri (weave/orbit_dive/jink/pop_up) — ${maneuveredCount}/5 uçak aktif manevra yaptı`);
+  }
+
   console.log('\nserver/src/server.test.mjs — TÜM TESTLER PASS!');
 }
 
