@@ -32,6 +32,32 @@ static bool hbState = false;
 #ifdef ADS_USE_SERVO
 static Servo yawServo;
 static Servo pitchServo;
+static float curServoYaw = 90.0f;
+static float curServoPitch = 16.0f;
+static float targetServoYaw = 90.0f;
+static float targetServoPitch = 16.0f;
+static unsigned long lastServoStepMs = 0;
+static const unsigned long SERVO_STEP_INTERVAL_MS = 15;
+static const float SERVO_MAX_STEP_DEG = 2.0f;
+
+static void stepPhysicalServos() {
+  unsigned long now = millis();
+  if (now - lastServoStepMs < SERVO_STEP_INTERVAL_MS) return;
+  lastServoStepMs = now;
+
+  float dy = targetServoYaw - curServoYaw;
+  if (dy > SERVO_MAX_STEP_DEG) dy = SERVO_MAX_STEP_DEG;
+  else if (dy < -SERVO_MAX_STEP_DEG) dy = -SERVO_MAX_STEP_DEG;
+  curServoYaw += dy;
+
+  float dp = targetServoPitch - curServoPitch;
+  if (dp > SERVO_MAX_STEP_DEG) dp = SERVO_MAX_STEP_DEG;
+  else if (dp < -SERVO_MAX_STEP_DEG) dp = -SERVO_MAX_STEP_DEG;
+  curServoPitch += dp;
+
+  yawServo.write((int)(curServoYaw + 0.5f));
+  pitchServo.write((int)(curServoPitch + 0.5f));
+}
 #endif
 
 static void applyHardwareOutputs(const ads::FireSolution& sol) {
@@ -41,18 +67,17 @@ static void applyHardwareOutputs(const ads::FireSolution& sol) {
   digitalWrite(PIN_LED_HB, hbState ? HIGH : LOW);
 
 #ifdef ADS_USE_SERVO
-  // localYawDeg [-180..+180] -> Servo [0..180]
-  int yawAngle = (int)((sol.localYawDeg + 180.0f) * 0.5f + 0.5f);
-  if (yawAngle < 0) yawAngle = 0;
-  if (yawAngle > 180) yawAngle = 180;
+  // localYawDeg [-180..+180] -> Servo [0..180] (hedef açı güncellenir, loop'ta yumuşak sürülür)
+  float yawAngle = (sol.localYawDeg + 180.0f) * 0.5f;
+  if (yawAngle < 0.0f) yawAngle = 0.0f;
+  if (yawAngle > 180.0f) yawAngle = 180.0f;
+  targetServoYaw = yawAngle;
 
   // localPitchDeg [0..85] -> Servo [0..90]
-  int pitchAngle = (int)((sol.localPitchDeg * (90.0f / 85.0f)) + 0.5f);
-  if (pitchAngle < 0) pitchAngle = 0;
-  if (pitchAngle > 90) pitchAngle = 90;
-
-  yawServo.write(yawAngle);
-  pitchServo.write(pitchAngle);
+  float pitchAngle = sol.localPitchDeg * (90.0f / 85.0f);
+  if (pitchAngle < 0.0f) pitchAngle = 0.0f;
+  if (pitchAngle > 90.0f) pitchAngle = 90.0f;
+  targetServoPitch = pitchAngle;
 #endif
 }
 
@@ -183,4 +208,7 @@ void loop() {
       }
     }
   }
+#ifdef ADS_USE_SERVO
+  stepPhysicalServos();
+#endif
 }

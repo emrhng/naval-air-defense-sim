@@ -67,6 +67,13 @@ export function createShip(scene) {
   const {x,y,z} = PHYSICS.TURRET_OFFSET;
   drum(ship, deck,x,3.84,z,2.14,.88,2.56);
   drum(ship, trim,x,4.49,z,1.93,.42);
+  // Motor 1 (Yaw): taban dişli halkası + servo motor gövdesi (sağa/sola dönüş)
+  const yawMotorColor = paint(0x1f3a4d);
+  const servoAccent = light(0x38bdf8);
+  drum(ship, yawMotorColor, x, 4.18, z, 2.02, .22);
+  box(ship, yawMotorColor, x + 1.95, 4.25, z, .72, .56, .95);
+  box(ship, servoAccent, x + 2.33, 4.28, z, .06, .18, .42);
+
   const yaw = place(ship,new T.Group(),x,y,z);
   drum(yaw, black,0,-1.14,0,1.77,.32);
   box(yaw,steel,0,0,.56,3.1,2.2,2.2);
@@ -78,11 +85,13 @@ export function createShip(scene) {
   const pitch = place(yaw,new T.Group());
   const guns = place(pitch,new T.Group());
   const flash = place(guns,new T.Group(),0,0,-4.85);
+  // Motor 2 (Pitch): yan elevasyon servo tamburu ve bağlantı kolu (aşağı/yukarı hareket)
   for (const side of [-1,1]) {
     box(yaw,trim,1.34*side,0,-.17,.56,2.05,2.38);
     drum(yaw,deck,1.65*side,0,0,.62,.14).rotation.z=Math.PI/2;
-    drum(yaw,steel,1.74*side,0,0,.42,.12).rotation.z=Math.PI/2;
-    drum(yaw,black,1.82*side,0,0,.19,.08).rotation.z=Math.PI/2;
+    drum(yaw,yawMotorColor,1.78*side,0,0,.44,.22).rotation.z=Math.PI/2;
+    drum(yaw,black,1.90*side,0,0,.20,.10).rotation.z=Math.PI/2;
+    box(yaw,servoAccent,1.96*side,0,0,.04,.16,.16);
     for (let i=0;i<4;i++) {
       box(yaw,deck,side*1.63,.69,.12-i*.25,.05,.31,.08).rotation.x=-.28;
     }
@@ -101,11 +110,36 @@ export function createShip(scene) {
   ]),new T.LineBasicMaterial({color:0xffb043,transparent:true,opacity:.34}));
   pitch.add(beam);
 
-  function update(state,time) {
+  let curRoll = 0, curShipPitch = 0, curYaw = 0, curPitch = 15 * DEG2RAD;
+  let initialized = false;
+  function lerpAngle(a, b, t) {
+    let diff = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    return a + diff * t;
+  }
+
+  function update(state, time, alpha = 1) {
     const {rollDeg,pitchDeg,turret} = state.ship;
-    ship.rotation.set(pitchDeg*DEG2RAD,0,-rollDeg*DEG2RAD,'XYZ');
-    yaw.rotation.y = -turret.localYawDeg*DEG2RAD;
-    pitch.rotation.x = turret.localPitchDeg*DEG2RAD;
+    const tgtRoll = -rollDeg * DEG2RAD;
+    const tgtShipPitch = pitchDeg * DEG2RAD;
+    const tgtYaw = -turret.localYawDeg * DEG2RAD;
+    const tgtPitch = turret.localPitchDeg * DEG2RAD;
+
+    if (!initialized || alpha >= 1) {
+      curRoll = tgtRoll;
+      curShipPitch = tgtShipPitch;
+      curYaw = tgtYaw;
+      curPitch = tgtPitch;
+      initialized = true;
+    } else {
+      curRoll += (tgtRoll - curRoll) * alpha;
+      curShipPitch += (tgtShipPitch - curShipPitch) * alpha;
+      curYaw = lerpAngle(curYaw, tgtYaw, alpha);
+      curPitch += (tgtPitch - curPitch) * alpha;
+    }
+
+    ship.rotation.set(curShipPitch, 0, curRoll, 'XYZ');
+    yaw.rotation.y = curYaw;
+    pitch.rotation.x = curPitch;
     const pulse = (time*8)%1;
     flash.visible = turret.firing && pulse<.49;
     flash.scale.z = 1.2-pulse;

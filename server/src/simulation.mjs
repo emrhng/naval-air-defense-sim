@@ -5,6 +5,7 @@ import {
   FRIENDLY_SAMPLE_CODES,
   PHYSICS,
   anglesToDir,
+  dirToAngles,
   isFriendlyIff,
   packFlags,
   shipLocalToWorld,
@@ -21,8 +22,51 @@ const MAX_EVENTS = 24;
 const AUTO_WAVE_DELAY_S = 2.5;
 const MIN_HOSTILE_ALT_M = 25.0;
 
+// İki bağımsız servo motor dinamiği (Yaw: sağa/sola, Pitch: aşağı/yukarı)
+const YAW_SERVO_MAX_SPEED = 115.0; // °/s
+const YAW_SERVO_ACCEL = 380.0; // °/s²
+const PITCH_SERVO_MAX_SPEED = 80.0; // °/s
+const PITCH_SERVO_ACCEL = 280.0; // °/s²
+const FIRE_ALIGN_YAW_TOL_DEG = 3.2;
+const FIRE_ALIGN_PITCH_TOL_DEG = 2.5;
+
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
+}
+
+function wrapDeg180(deg) {
+  let a = ((deg + 180) % 360 + 360) % 360 - 180;
+  if (a === -180) a = 180;
+  return a;
+}
+
+function shortestAngleDiffDeg(fromDeg, toDeg) {
+  return wrapDeg180(toDeg - fromDeg);
+}
+
+/**
+ * Tek eksenli servo motor adımı: hızlanma/yavaşlama rampalı, maksimum hız sınırlı.
+ * Hedefe yaklaştıkça overshoot yapmadan frenler.
+ */
+function stepServoAxis(currentDeg, targetDeg, velocityDegS, maxSpeed, maxAccel, dt, isCircular) {
+  const err = isCircular ? shortestAngleDiffDeg(currentDeg, targetDeg) : targetDeg - currentDeg;
+  const dist = Math.abs(err);
+  if (dist < 0.02 && Math.abs(velocityDegS) < 0.5) {
+    return { pos: isCircular ? wrapDeg180(targetDeg) : targetDeg, vel: 0 };
+  }
+
+  // Fren mesafesine göre ideal hedef hız: v = sqrt(2 * a * d)
+  const brakeSpeed = Math.sqrt(2 * maxAccel * dist);
+  const desiredVel = Math.sign(err) * Math.min(maxSpeed, brakeSpeed);
+  const maxDv = maxAccel * dt;
+  const nextVel = velocityDegS + clamp(desiredVel - velocityDegS, -maxDv, maxDv);
+  let delta = nextVel * dt;
+  if (Math.abs(delta) > dist && Math.sign(delta) === Math.sign(err)) {
+    delta = err;
+  }
+
+  const nextPos = isCircular ? wrapDeg180(currentDeg + delta) : currentDeg + delta;
+  return { pos: nextPos, vel: nextVel };
 }
 
 function round1(v) {
@@ -113,6 +157,17 @@ export class Simulation {
         leadDist: 0,
       },
     };
+
+    // İki ayrı servo motorun hedef komutları ve anlık açısal hızları
+    this._turretCmd = {
+      localYawDeg: 0,
+      localPitchDeg: 15,
+      fire: false,
+      lockedTargetId: -1,
+      etaMs: 0,
+      leadDist: 0,
+    };
+    this._servoVel = { yaw: 0, pitch: 0 };
 
     this.targets = [];
     this.projectiles = [];
@@ -314,18 +369,81 @@ export class Simulation {
     };
   }
 
-  applyArduinoSolution(sol) {
+  applyArduinoSolution(sol, { instant = false } = {}) {
     if (!sol) return;
-    this.ship.turret = {
-      worldYawDeg: Number(sol.worldYawDeg) || 0,
-      worldPitchDeg: Number(sol.worldPitchDeg) || 15,
-      localYawDeg: Number(sol.localYawDeg) || 0,
-      localPitchDeg: Number(sol.localPitchDeg) || 15,
-      firing: Boolean(sol.fire),
-      lockedTargetId: Number.isFinite(sol.targetId) ? sol.targetId : -1,
-      etaMs: Math.max(0, Math.round(Number(sol.etaMs) || 0)),
-      leadDist: Number(sol.leadDist) || 0,
+    const cmdYaw = wrapDeg180(Number(sol.localYawDeg) || 0);
+    const cmdPitch = clamp(Number(sol.localPitchDeg) || 15, PHYSICS.MIN_PITCH_DEG, PHYSICS.MAX_PITCH_DEG);
+    const lockedId = Number.isFinite(sol.targetId) ? sol.targetId : -1;
+    const cmdFire = Boolean(sol.fire);
+    const etaMs = Math.max(0, Math.round(Number(sol.etaMs) || 0));
+    const leadDist = Number(sol.leadDist) || 0;
+
+    this._turretCmd = {
+      localYawDeg: cmdYaw,
+      localPitchDeg: cmdPitch,
+      fire: cmdFire,
+      lockedTargetId: lockedId,
+      etaMs,
+      leadDist,
     };
+
+    this.ship.turret.lockedTargetId = lockedId;
+    this.ship.turret.etaMs = etaMs;
+    this.ship.turret.leadDist = leadDist;
+
+    if (instant) {
+      this.ship.turret.localYawDeg = cmdYaw;
+      this.ship.turret.localPitchDeg = cmdPitch;
+      this.ship.turret.worldYawDeg = Number(sol.worldYawDeg) || 0;
+      this.ship.turret.worldPitchDeg = Number(sol.worldPitchDeg) || 15;
+      this.ship.turret.firing = cmdFire;
+      this._servoVel = { yaw: 0, pitch: 0 };
+    }
+  }
+
+  _stepTurretServos(dt) {
+    // Motor 1: Yatay (Yaw) servo motoru
+    const yawStep = stepServoAxis(
+      this.ship.turret.localYawDeg,
+      this._turretCmd.localYawDeg,
+      this._servoVel.yaw,
+      YAW_SERVO_MAX_SPEED,
+      YAW_SERVO_ACCEL,
+      dt,
+      true
+    );
+    this.ship.turret.localYawDeg = yawStep.pos;
+    this._servoVel.yaw = yawStep.vel;
+
+    // Motor 2: Dikey (Pitch) servo motoru
+    const pitchStep = stepServoAxis(
+      this.ship.turret.localPitchDeg,
+      this._turretCmd.localPitchDeg,
+      this._servoVel.pitch,
+      PITCH_SERVO_MAX_SPEED,
+      PITCH_SERVO_ACCEL,
+      dt,
+      false
+    );
+    this.ship.turret.localPitchDeg = clamp(
+      pitchStep.pos,
+      PHYSICS.MIN_PITCH_DEG,
+      PHYSICS.MAX_PITCH_DEG
+    );
+    this._servoVel.pitch = pitchStep.vel;
+
+    // Gerçek namlu açısının dünya eksenindeki karşılığı
+    const localDir = anglesToDir(this.ship.turret.localYawDeg, this.ship.turret.localPitchDeg);
+    const worldDir = shipLocalToWorld(localDir, this.ship.rollDeg, this.ship.pitchDeg);
+    const worldAng = dirToAngles(worldDir.x, worldDir.y, worldDir.z);
+    this.ship.turret.worldYawDeg = worldAng.yawDeg;
+    this.ship.turret.worldPitchDeg = worldAng.pitchDeg;
+
+    // Namlu ancak iki servo motor da hedef açının üstüne oturduğunda ateşler
+    const yawErr = Math.abs(shortestAngleDiffDeg(this.ship.turret.localYawDeg, this._turretCmd.localYawDeg));
+    const pitchErr = Math.abs(this._turretCmd.localPitchDeg - this.ship.turret.localPitchDeg);
+    const onTarget = yawErr <= FIRE_ALIGN_YAW_TOL_DEG && pitchErr <= FIRE_ALIGN_PITCH_TOL_DEG;
+    this.ship.turret.firing = Boolean(this._turretCmd.fire && onTarget);
   }
 
   _updateShipAttitude() {
@@ -395,6 +513,7 @@ export class Simulation {
 
     this.simTime += dt;
     this._updateShipAttitude();
+    this._stepTurretServos(dt);
 
     // 1) Eski olayları temizle
     const cutoff = this.simTime - EVENT_TTL_S;

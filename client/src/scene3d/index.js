@@ -92,7 +92,7 @@ export function createScene3D(containerElement) {
       const alpha = snap || environment.paused ? 1 : 1-Math.exp(-dt*23);
       snap = false;
       ocean(simTime,environment.seaState);
-      vessel.update(state,simTime);
+      vessel.update(state,simTime,alpha);
       const locked = aircraft.update(targets,ship.turret.lockedTargetId,alpha,simTime);
       effects.draw(projectiles,simTime,alpha);
       aim(locked);

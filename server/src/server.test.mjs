@@ -41,7 +41,7 @@ function measureSingleShotMiss({ rollDeg, pitchDeg, windX, windZ, flags, targetS
   assert.ok(sol, 'Arduino R,... cevabı parse edilebilmeli');
   assert.equal(sol.targetId, target.id, 'Düşman hedefe kilitlenmeli');
 
-  sim.applyArduinoSolution(sol);
+  sim.applyArduinoSolution(sol, { instant: true });
   const proj = sim.fireSingleProjectile();
 
   // Mermiyi dt = 1/60 s adımlarla hedefle beraber uçur; hem segment bazlı gerçek
@@ -459,6 +459,45 @@ async function runTests() {
     } finally {
       await srv.stop();
     }
+  }
+
+  // =========================================================================
+  // TEST 8: Çift Servo Motor Dinamiği (Yaw + Pitch yumuşak dönüş & hizalama ateş izni)
+  // =========================================================================
+  {
+    const sim = new Simulation({ autoWave: false, spawnInitial: false });
+    sim.setEnvironment({ windX: 0, windZ: 0, seaState: 0 });
+    sim.setFixedShipAttitude(0, 0);
+
+    sim.applyArduinoSolution({
+      targetId: 99,
+      worldYawDeg: 120,
+      worldPitchDeg: 55,
+      localYawDeg: 120,
+      localPitchDeg: 55,
+      fire: true,
+      etaMs: 1200,
+      leadDist: 40,
+    });
+
+    // İlk adımda ışınlanmamalı (aimbot snap yok) ve hedefe oturmadan ateş etmemeli
+    sim.step(1 / 30);
+    assert.ok(
+      sim.ship.turret.localYawDeg > 0 && sim.ship.turret.localYawDeg < 20,
+      `Yaw servo kademeli dönmeliydi, alınan: ${sim.ship.turret.localYawDeg}`
+    );
+    assert.ok(
+      sim.ship.turret.localPitchDeg > 15 && sim.ship.turret.localPitchDeg < 25,
+      `Pitch servo kademeli kalkmalıydı, alınan: ${sim.ship.turret.localPitchDeg}`
+    );
+    assert.equal(sim.ship.turret.firing, false, 'Servolar hedefe oturmadan ateş açılmamalı');
+
+    // ~2 saniye içinde iki bağımsız servo da hedefe oturup ateşe geçmeli
+    for (let i = 0; i < 65; i += 1) sim.step(1 / 30);
+    assert.ok(Math.abs(sim.ship.turret.localYawDeg - 120) < 2.0, 'Yaw servo hedefe oturmalı');
+    assert.ok(Math.abs(sim.ship.turret.localPitchDeg - 55) < 2.0, 'Pitch servo hedefe oturmalı');
+    assert.equal(sim.ship.turret.firing, true, 'Servolar hedefe oturduğunda ateş izni açılmalı');
+    console.log('[PASS] Test 8: Çift servo motor (Yaw + Pitch) kademeli dönüş ve hizalamalı ateş izni');
   }
 
   console.log('\nserver/src/server.test.mjs — TÜM TESTLER PASS!');
