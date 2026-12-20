@@ -118,9 +118,10 @@ try {
     Set-Location $targetDir
   }
 
-  # 5. Paketleri kur
+  # 5. Paketleri kur (PowerShell ExecutionPolicy engelini kalici ac + npm.cmd kullan)
+  try { Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force -ErrorAction SilentlyContinue } catch {}
   Write-Host "[NPM]  Bagimliliklar kuruluyor (server + client)..." -ForegroundColor Cyan
-  & npm run install:all
+  & npm.cmd run install:all
   if ($LASTEXITCODE -ne 0) {
     Write-Host "[UYARI] npm install sirasinda uyari/hata cikti, agent doctor adiminda tekrar kontrol edecek." -ForegroundColor Yellow
   }
