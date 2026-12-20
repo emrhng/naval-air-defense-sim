@@ -157,7 +157,7 @@ const protoTest = run('node', ['shared/protocol.test.mjs']);
 record('shared/protocol testi', protoTest.ok, protoTest.ok ? 'PASS' : protoTest.stderr || protoTest.stdout);
 
 const criticalFailed = checks.some(
-  (c) => !c.ok && ['Node.js', 'Git', 'server/node_modules', 'client/node_modules', 'shared/protocol testi'].includes(c.name)
+  (c) => !c.ok && ['Node.js', 'server/node_modules', 'client/node_modules', 'shared/protocol testi'].includes(c.name)
 );
 
 console.log('\n=== Özet ===');

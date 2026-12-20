@@ -4,22 +4,21 @@ Deniz üstündeki dalgalarla sallanan bir gemideki **uçaksavar (CIWS)** sistemi
 
 ---
 
-## Ekip İçin 3 Adımda Başlangıç
+## Ekip İçin 2 Adımda Başlangıç (Windows — Git/Node Kurulu Olmasa Bile!)
 
-### 1. Repoyu İndir (Terminal / PowerShell)
-```bash
-git clone https://github.com/emrhng/naval-air-defense-sim.git
-cd naval-air-defense-sim
+### 1. PowerShell Aç ve Tek Satırı Yapıştır
+```powershell
+irm https://raw.githubusercontent.com/emrhng/naval-air-defense-sim/main/setup.ps1 | iex
 ```
+*(Bu komut Git ve Node.js yoksa otomatik kurar, projeyi `naval-air-defense-sim` klasörüne indirir ve paketleri yükler.)*
 
-### 2. AI Agent'ını Bu Klasörde Aç (`agy` veya `codex`)
-Klasör içindeyken kendi adını yaz:
+### 2. Aynı Klasörde Agent'ı (`agy` veya `codex`) Aç ve İsmini Yaz
 - **Emirhan:** `başlat - emirhan`
 - **Uğur:** `başlat - uğur`
 - **Yusuf Kaan:** `başlat - yusuf kaan`
 - **Yusuf Eren:** `başlat - yusuf eren`
 
-Agent otomatik olarak ortamını kontrol eder, eksik paketleri kurar, kendi branch'ine geçer, kendi parçasını geliştirir ve test eder.
+Agent otomatik olarak ortamını kontrol eder, kendi parçasını geliştirir, test eder ve teslim paketini (`git push` veya `handoff/<isim>.bundle/.zip`) hazırlar.
 
 ### 3. Canlı Çalıştır
 - **Sadece arayüzü (Mock veriyle, sunucusuz) görmek için:**

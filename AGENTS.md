@@ -27,16 +27,17 @@ Kullanıcı şu kalıplardan birini yazdığında (büyük/küçük harf, boşlu
 3. Kendi rol dosyanı oku (`docs/roles/<slug>.md`).
 
 ### Adım 2 — Git Branch ve Ortamı Hazırla (Tam Otomatik)
-1. Önce güncel `main`'i çek (internet/remote varsa): `git fetch origin` (hata verirse devam et).
-2. Kendi branch'ine geç: `git checkout -B feat/<slug>`.
-3. `git config user.name` veya `user.email` boşsa yerel repo için otomatik doldur (ör. `git config user.name "Ugur"`, `git config user.email "ugur@naval-ads.local"`).
-4. Ortam kontrol ve otomatik kurulum komutunu çalıştır:
+1. Klasörde `.git` varsa ve `git` kuruluysa:
+   - `git fetch origin` (hata verirse devam et), sonra kendi branch'ine geç: `git checkout -B feat/<slug>`.
+   - `git config user.name` veya `user.email` boşsa yerel repo için otomatik doldur (ör. `git config user.name "Ugur"`, `git config user.email "ugur@naval-ads.local"`).
+2. Eğer `git` kurulu değilse veya proje ZIP'ten indirilmişse **hiç takılma, doğrudan devam et** (teslim adımında `npm run handoff -- <slug>` otomatik `.zip` paketi üretecektir).
+3. Ortam kontrol ve otomatik kurulum komutunu çalıştır:
    ```bash
    node scripts/doctor.mjs --role=<slug> --fix
    ```
-5. `doctor` eksik bir sistem aracı bildirirse (ör. Windows'ta `arduino-cli` veya `g++`):
+4. `doctor` eksik bir sistem aracı bildirirse (ör. Windows'ta `arduino-cli` veya `g++`):
    - Kendi rolün için gerekliyse komutu çalıştırıp kurmayı dene (`winget` / `arduino-cli core install arduino:avr`).
-   - GitHub girişi (`gh auth`) yoksa **geliştirmeyi durdurma** — önce işini tamamla, push adımında çözeceğiz.
+   - GitHub girişi (`gh auth`) veya `git` yoksa **geliştirmeyi durdurma** — önce işini tamamla, teslim adımında çözeceğiz.
 
 ### Adım 3 — Sıkı Klasör İzolasyonu (KRİTİK)
 - **YALNIZCA kendi klasöründeki dosyaları oluştur/düzenle.**
@@ -58,24 +59,20 @@ Kullanıcı şu kalıplardan birini yazdığında (büyük/küçük harf, boşlu
 - **Yusuf Eren (`client/src/radar/`):** `npm run build` (0 hata) + `client/src/radar/index.js` export sözleşmesi kontrolü.
 
 ### Adım 6 — Commit, Push veya Handoff
-1. `git status` ile **sadece kendi klasöründe** değişiklik olduğunu doğrula.
-2. Commit at:
+1. Klasörde `.git` yoksa (ZIP'ten indirilmişse) doğrudan teslim paketini üret:
    ```bash
-   git add <kendi-klasorun>
-   git commit -m "feat(<slug>): <kısa özet>"
+   npm run handoff -- <slug>
    ```
-3. Uzak repoya push dene:
-   ```bash
-   git push -u origin feat/<slug>
-   ```
-4. **Push yetki/hesap hatası verirse (arkadaşın GitHub hesabı veya collaborator yetkisi yoksa):**
-   - Hemen otomatik handoff paketi üret:
+   Oluşan `handoff/<slug>.zip` dosyasını Emirhan'a göndermesini söyle ve bitir.
+2. Klasörde `.git` varsa:
+   - `git status` ile **sadece kendi klasöründe** değişiklik olduğunu doğrula.
+   - Commit at:
      ```bash
-     npm run handoff -- <slug>
+     git add <kendi-klasorun>
+     git commit -m "feat(<slug>): <kısa özet>"
      ```
-   - Kullanıcıya sade Türkçe ile iki seçenek sun:
-     1. **GitHub ile gönder:** GitHub hesabına gir (`gh auth login`), kullanıcı adını Emirhan'a söyle collaborator eklesin, sonra `git push -u origin feat/<slug>` çalıştır.
-     2. **Anında teslim (hesapsız):** Oluşan `handoff/<slug>.bundle` dosyasını Emirhan'a gönder.
+   - Uzak repoya push dene: `git push -u origin feat/<slug>`.
+   - **Push yetki/hesap hatası verirse:** Hemen `npm run handoff -- <slug>` çalıştır ve kullanıcıya oluşan `handoff/<slug>.bundle` dosyasını Emirhan'a göndermesini (veya isterse GitHub hesabı açıp Emirhan'a kullanıcı adını verip tekrar pushlamasını) söyle.
 
 ---
 
