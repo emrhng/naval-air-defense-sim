@@ -37,8 +37,8 @@ Sağ-el, **Y-yukarı** sistemi (Three.js ile birebir uyumlu, tüm uzunluklar **m
 | Sabit | Değer | Açıklama |
 | :--- | :--- | :--- |
 | `GRAVITY` | `9.81` m/s² | Yerçekimi (`-Y`) |
-| `MUZZLE_SPEED` | `580.0` m/s | Mermi çıkış hızı |
-| `WIND_ACCEL_K` | `1.35` 1/s | Rüzgar ivme katsayısı: `a_wind = (windX * 1.35, 0, windZ * 1.35)` |
+| `MUZZLE_SPEED` | `450.0` m/s | Mermi çıkış hızı |
+| `WIND_ACCEL_K` | `0.95` 1/s | Rüzgar ivme katsayısı: `a_wind = (windX * 0.95, 0, windZ * 0.95)` |
 | `RADAR_RANGE` | `900.0` m | Radar tespit menzili |
 | `ENGAGE_RANGE` | `750.0` m | Ateş açma menzili |
 | `HIT_RADIUS` | `14.0` m | Yakınlık tapalı (proximity fuse) isabet yarıçapı |

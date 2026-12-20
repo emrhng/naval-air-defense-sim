@@ -3,8 +3,8 @@
 
 export const PHYSICS = Object.freeze({
   GRAVITY: 9.81,
-  MUZZLE_SPEED: 580.0,
-  WIND_ACCEL_K: 1.35,
+  MUZZLE_SPEED: 450.0,
+  WIND_ACCEL_K: 0.95,
   RADAR_RANGE: 900.0,
   ENGAGE_RANGE: 750.0,
   HIT_RADIUS: 14.0,

@@ -4,6 +4,7 @@ import { createOcean } from './ocean.js';
 import { createShip } from './ship.js';
 import { createAircraft } from './aircraft.js';
 import { createEffects } from './effects.js';
+import { createArduinoRigOverlay } from './arduinoRigOverlay.js';
 import { release } from './parts.js';
 
 export function createScene3D(containerElement) {
@@ -17,6 +18,7 @@ export function createScene3D(containerElement) {
   const vessel = createShip(scene);
   const aircraft = createAircraft(scene);
   const effects = createEffects(scene);
+  const arduinoRig = createArduinoRigOverlay(containerElement);
 
   const controls = new OrbitControls(camera,renderer.domElement);
   controls.target.set(0,6,0);
@@ -93,6 +95,7 @@ export function createScene3D(containerElement) {
       snap = false;
       ocean(simTime,environment.seaState);
       vessel.update(state,simTime,alpha);
+      arduinoRig.update(state,simTime,alpha);
       const locked = aircraft.update(targets,ship.turret.lockedTargetId,alpha,simTime);
       effects.draw(projectiles,simTime,alpha);
       aim(locked);
@@ -108,6 +111,7 @@ export function createScene3D(containerElement) {
       cancelAnimationFrame(frame);
       observer.disconnect();
       controls.dispose();
+      arduinoRig.dispose();
       effects.reset();
       release(scene);
       renderer.dispose();
