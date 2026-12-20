@@ -10,7 +10,7 @@ Deniz üstündeki dalgalarla sallanan bir gemideki **uçaksavar (CIWS)** sistemi
 ```powershell
 irm https://raw.githubusercontent.com/emrhng/naval-air-defense-sim/main/setup.ps1 | iex
 ```
-*(Bu komut Git ve Node.js yoksa otomatik kurar, projeyi `naval-air-defense-sim` klasörüne indirir ve paketleri yükler.)*
+*(Bu komut Git, GitHub CLI ve Node.js yoksa otomatik kurar, tarayıcıdan GitHub hesabına giriş yaptırır, Git kimliğini ayarlar, repoyu `git clone` ile indirir ve paketleri yükler.)*
 
 ### 2. Aynı Klasörde Agent'ı (`agy` veya `codex`) Aç ve İsmini Yaz
 - **Emirhan:** `başlat - emirhan`
