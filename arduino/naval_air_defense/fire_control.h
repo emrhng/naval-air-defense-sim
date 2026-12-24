@@ -4,10 +4,6 @@
 #include <math.h>
 #include <stdint.h>
 
-// UĞUR'UN MODÜLÜ: Ortak C++ Ateş Kontrol, IFF ve Balistik Çekirdeği
-// Hem Arduino Uno (.ino / ATmega328P) hem PC birim testleri tarafından include edilir.
-// docs/PROTOCOL.md Bölüm 1, 2 ve 3 sözleşmesine %100 uyumludur.
-
 namespace ads {
 
 static const float GRAVITY = 9.81f;
@@ -83,7 +79,6 @@ inline float wrapYawDeg(float deg) {
   return deg;
 }
 
-// IFF doğrulama: 1000..9999 aralığında (code % 97 == 42) ise DOST
 inline bool isFriendlyIff(int code) {
   return (code >= 1000 && code <= 9999 && (code % 97 == 42));
 }
@@ -92,7 +87,6 @@ inline int classifyIff(int code) {
   return isFriendlyIff(code) ? IFF_FRIEND : IFF_HOSTILE;
 }
 
-// Yaw/Pitch (derece) -> birim yön vektörü (Y-yukarı, -Z kuzey, +X doğu)
 inline Vec3 anglesToDir(float yawDeg, float pitchDeg) {
   float yaw = yawDeg * DEG2RAD;
   float pitch = pitchDeg * DEG2RAD;
@@ -104,14 +98,12 @@ inline Vec3 anglesToDir(float yawDeg, float pitchDeg) {
   return u;
 }
 
-// Yön vektörü -> Yaw/Pitch (derece)
 inline void dirToAngles(const Vec3& v, float& yawDeg, float& pitchDeg) {
   float horiz = sqrtf(v.x * v.x + v.z * v.z);
   yawDeg = wrapYawDeg(atan2f(v.x, -v.z) * RAD2DEG);
   pitchDeg = atan2f(v.y, horiz) * RAD2DEG;
 }
 
-// Gemi Lokal -> Dünya dönüşümü: önce R_z(-roll), sonra R_x(+pitch)
 inline Vec3 shipLocalToWorld(const Vec3& v, float rollDeg, float pitchDeg) {
   float r = -rollDeg * DEG2RAD;
   float cr = cosf(r);
@@ -130,7 +122,6 @@ inline Vec3 shipLocalToWorld(const Vec3& v, float rollDeg, float pitchDeg) {
   return w;
 }
 
-// Dünya -> Gemi Lokal dönüşümü (tersi): önce R_x(-pitch), sonra R_z(+roll)
 inline Vec3 worldToShipLocal(const Vec3& v, float rollDeg, float pitchDeg) {
   float p = -pitchDeg * DEG2RAD;
   float cp = cosf(p);
@@ -149,10 +140,6 @@ inline Vec3 worldToShipLocal(const Vec3& v, float rollDeg, float pitchDeg) {
   return l;
 }
 
-// Tehdit önceliklendirme:
-// - Yalnızca HOSTILE ve RADAR_RANGE (900 m) içindeki hedefler değerlendirilir.
-// - ENGAGE_RANGE (750 m) içindekiler daima önceliklidir.
-// - Yaklaşma hızı + mesafe bazlı en düşük varış süresi (TTI) en tehlikeli hedeftir.
 inline int selectPriorityTarget(const EnvState& env, const TargetTrack* targets, int count) {
   if (count <= 0 || targets == nullptr) return -1;
 
@@ -175,7 +162,6 @@ inline int selectPriorityTarget(const EnvState& env, const TargetTrack* targets,
     float dist = sqrtf(dx * dx + dy * dy + dz * dz);
     if (dist > RADAR_RANGE) continue;
 
-    // Gemi merkezine doğru radyal yaklaşma hızı (+ ise gemiye yaklaşıyor)
     float shipDist = sqrtf(t.x * t.x + t.y * t.y + t.z * t.z);
     if (shipDist < 1.0f) shipDist = 1.0f;
     float closingSpeed = -(t.x * t.vx + t.y * t.vy + t.z * t.vz) / shipDist;
@@ -187,12 +173,10 @@ inline int selectPriorityTarget(const EnvState& env, const TargetTrack* targets,
       score = 40.0f + dist / 15.0f;
     }
 
-    // Ateş menzili içindeki hedefler radar-dışı-ateş hedeflerinden önce gelir
     if (dist > ENGAGE_RANGE) {
       score += 1000.0f;
     }
 
-    // Arka 90° köprüüstü ölü bölgesindeki (|yaw| > 135°) hedeflere öncelik cezası
     float roughYaw = atan2f(dx, -dz) * RAD2DEG;
     if (fabsf(roughYaw) > MAX_YAW_DEG) {
       score += 500.0f;
@@ -207,7 +191,6 @@ inline int selectPriorityTarget(const EnvState& env, const TargetTrack* targets,
   return bestIdx;
 }
 
-// Tam iteratif 3D balistik + IFF + gemi stabilizasyon ateş kontrol çözücüsü
 inline FireSolution solveFireControl(const EnvState& env, const TargetTrack* targets, int count) {
   FireSolution sol = {-1, IFF_NONE, 0.0f, NEUTRAL_PITCH_DEG, 0.0f, NEUTRAL_PITCH_DEG, false, 0, 0.0f};
 
@@ -232,7 +215,6 @@ inline FireSolution solveFireControl(const EnvState& env, const TargetTrack* tar
 
   const TargetTrack& target = targets[bestIdx];
 
-  // Taretin dünya koordinatlarındaki başlangıç noktası
   Vec3 turretOffset = {TURRET_X, TURRET_Y, TURRET_Z};
   Vec3 turretPos = shipStab
                        ? shipLocalToWorld(turretOffset, env.rollDeg, env.pitchDeg)
@@ -243,13 +225,11 @@ inline FireSolution solveFireControl(const EnvState& env, const TargetTrack* tar
   float rz = target.z - turretPos.z;
   float rawDist = sqrtf(rx * rx + ry * ry + rz * rz);
 
-  // Çevresel ivmeler
   float axWind = windComp ? (env.windX * WIND_ACCEL_K) : 0.0f;
   float azWind = windComp ? (env.windZ * WIND_ACCEL_K) : 0.0f;
   float gravComp = leadComp ? GRAVITY : 0.0f;
   float leadScale = leadComp ? 1.0f : 0.0f;
 
-  // 6 iterasyonlu uçuş süresi (t) ve önleme noktası hesabı
   float t = clampf(rawDist / MUZZLE_SPEED, 0.05f, 6.0f);
   float px = target.x;
   float py = target.y;
@@ -281,7 +261,6 @@ inline FireSolution solveFireControl(const EnvState& env, const TargetTrack* tar
   float worldPitchDeg = 0.0f;
   dirToAngles(uWorld, worldYawDeg, worldPitchDeg);
 
-  // Gemi stabilizasyonu (Dünya -> Gemi Lokal)
   Vec3 uLocal = shipStab
                     ? worldToShipLocal(uWorld, env.rollDeg, env.pitchDeg)
                     : uWorld;
@@ -312,6 +291,6 @@ inline FireSolution solveFireControl(const EnvState& env, const TargetTrack* tar
   return sol;
 }
 
-}  // namespace ads
+}
 
 #endif  // FIRE_CONTROL_H
