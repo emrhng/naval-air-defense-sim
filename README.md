@@ -39,3 +39,13 @@ Agent otomatik olarak ortamını kontrol eder, kendi parçasını geliştirir, t
 - **`client/src/scene3d/` (Yusuf Kaan):** Three.js 3D deniz, sallanan gemi, gyro-stabilize uçaksavar, uçaklar, izli mermiler, patlamalar.
 - **`client/src/radar/` (Yusuf Eren):** Dönen PPI radar ekranı, rüzgar/dalga/saldırı kontrolleri, canlı Arduino TX/RX seri paket monitörü.
 - **`docs/PROTOCOL.md`:** Herkesin uyduğu ortak teknik sözleşme.
+
+---
+
+## Ekip
+| Kişi | Sorumluluk | GitHub |
+|---|---|---|
+| Emirhan | Sunucu, fizik motoru, Arduino köprüsü ve entegrasyon (`server/`) | [@emrhng](https://github.com/emrhng) |
+| Uğur | Arduino Uno ateş kontrol, IFF ve balistik (`arduino/`) | |
+| Yusuf Kaan | 3D deniz, gemi ve uçaksavar sahnesi (`client/src/scene3d/`) | [@yka1907](https://github.com/yka1907) |
+| Yusuf Eren | Radar ekranı, kontrol paneli ve seri monitör (`client/src/radar/`) | |
