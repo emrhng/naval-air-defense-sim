@@ -30,6 +30,11 @@ Agent otomatik olarak ortamını kontrol eder, kendi parçasını geliştirir, t
   ```bash
   npm run dev
   ```
+- **FreeCAD prototipiyle birlikte (Linux, repoya erişim gerekir):**
+  ```bash
+  git submodule update --init
+  ./prototype/start_all.sh
+  ```
 
 ---
 
@@ -38,6 +43,7 @@ Agent otomatik olarak ortamını kontrol eder, kendi parçasını geliştirir, t
 - **`server/` (Emirhan):** Fizik motoru (dalga, rüzgar, uçak dalgaları, mermi isabeti) + USB Serial / Sanal Arduino köprüsü + WebSocket.
 - **`client/src/scene3d/` (Yusuf Kaan):** Three.js 3D deniz, sallanan gemi, gyro-stabilize uçaksavar, uçaklar, izli mermiler, patlamalar.
 - **`client/src/radar/` (Yusuf Eren):** Dönen PPI radar ekranı, rüzgar/dalga/saldırı kontrolleri, canlı Arduino TX/RX seri paket monitörü.
+- **`prototype/`:** Masaüstü fiziksel CIWS prototipinin FreeCAD modeli ([naval-ads-prototype-cad](https://github.com/emrhng/naval-ads-prototype-cad), git submodule). Simülasyonu canlı izler.
 - **`docs/PROTOCOL.md`:** Herkesin uyduğu ortak teknik sözleşme.
 
 ---

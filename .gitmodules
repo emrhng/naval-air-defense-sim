@@ -1,0 +1,4 @@
+[submodule "prototype"]
+	path = prototype
+	url = https://github.com/emrhng/naval-ads-prototype-cad.git
+	branch = main
